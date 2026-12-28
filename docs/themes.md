@@ -152,12 +152,12 @@ before — its frames differ only by the window light on the ground.
   from a pelmet, gathered by tie-backs, the light coming through the cloth; a window's
   colours and life come from a hash of its place on the grid — now and then someone walks
   past the gap.
-- Contact shadows (`scene/shadows.ts`): no shadow maps (the moon's would draw the forest
-  twice a frame and it lights from where the sky's moon is not), but a soft patch under
+- Contact shadows (`scene/shadows.ts`; the moon's and the lamps' cast shadows came later,
+  baked: `docs/scene-spec.md`, Lighting): a soft patch under
   every tree (following the recycled ones), snag, rock and boulder, the bushes (moved in
   from undergrowth.ts), lantern posts, the yard's props and cart, the foot of the walls,
-  the hall's tables, benches, counter and barrels. One instanced mesh, one draw call (the
-  bushes' own disc mesh is gone).
+  the hall's tables, benches, counter and barrels. One draw call (the
+  bushes' own disc mesh is gone); each patch follows the ground's triangles.
 - Life: wind (`scene/wind.ts`) sways needles, leaves, bushes, ferns and grass, stronger
   towards the tips, its gusts on the same curve as the wind one hears; the hanging sign
   swings on them (its own pivot, out of the static batch: +3 draw calls); a shooting star
@@ -206,14 +206,23 @@ crossing (freesound 363120 by TheWoodlandNomad, CC0, a trickle; mono, 30 s seaml
 −29 LUFS); in winter it comes from the open water under the bridge, duller and quieter. Cost: +3 draw calls (water, reeds, stones):
 summer 67, autumn 73, winter 64.
 
+**Shadows, rounded models, turf** (every season; `docs/scene-spec.md`): baked cast shadows,
+stones made in code, timber with worn edges, short grass by the track (none under snow). The
+moon lights from ahead now, so the leaves' night colours were matched again per season
+(`themes.ts`). Walk at the bridge: summer 62 calls / 1.04M tris (low 599k), autumn 68 / 1.16M,
+Christmas 62 / 976k; GPU at 1080p on a desktop card 1.3 → 1.45 ms, low tier unchanged.
+
 **Look test, dropped**: Poly Haven's realistic models (rocks, grass, a chest, a fir, a
 jacaranda) were exported from a Blender file and tried in the scene behind a flag. Rocks and
 the chest sat well; the trees did not — a fir realized from its geometry nodes is ~12M
 triangles (1.6M with a seventh of its twigs, still a bare pole at night next to the kit's
 pines). The scene stays low-poly; the test is gone.
 
-Ideas kept for later: patrons in the hall (two or three from the Character pack, idling at
-the back tables — skinned meshes, so measured first).
+**Living world** (every season; `docs/scene-spec.md`): an owl on the bridge, a hare (white in
+winter), eyes in the bushes, moths at the lanterns (none in winter), the keeper and four
+guests in the hall. Walk at the bridge: summer 68 calls / 1.08M tris (low 626k), autumn 74 / 1.21M,
+winter 63 / 1.0M, Christmas 69 / 1.02M; hall 59–67 calls / 930k. GPU at 1080p on a desktop card: walk
+1.0–1.5 ms (autumn up to 2.1), hall 1.5–1.8.
 
 ## Per theme (scene first)
 

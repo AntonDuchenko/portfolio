@@ -41,19 +41,22 @@ plain with a straight horizon. 4 static segments of 80 m, to 108 m past the faca
 
 The path is painted by the terrain shader, not a mesh: dark dirt, two ruts, moss along the
 middle, ragged edges, a meander `pathX(z)` (≤ 0.6 m, straight for the last 16 m) around the
-camera line. Pebbles, grass and rocks follow `pathX`. No stepping stones on the track: the
+camera line. Pebbles, grass and rocks follow `pathX`, and so does the turf (`turf.ts`): thin
+curved blades from the track's ragged edge to 11 m, drawn within 34 m; none under snow. No
+stepping stones on the track: the
 kit's pale `RockPath_*` slabs read as a cartoon pavement on the dark ruts (removed on review);
-the edge pebbles are tinted dark (`PathRocks` 0x6c6a70). Just off the track: two faceted
-boulders from KayKit's Forest Nature Pack (CC0; `Rock_3_A`, `Rock_3_E`, made to sit half
-sunk — laid by their origin, not their lowest point), night-tinted and matte (the pack's
-atlas is semi-gloss 0.6 and read wet). Its rounded bushes were tried and rejected: smooth
-toy blobs next to the textured kits.
+the stones are dark. All of them — field rocks, pebbles, the two boulders just off the track,
+half sunk (laid by their origin, not their lowest point) — are made in code (`rocks.ts`):
+worn, smooth, mossy on top. The kits' stones (Nature, KayKit) are 34–244 flat triangles and
+showed every facet; the new ones fill the same boxes, so the layout did not move. KayKit's
+rounded bushes were tried and rejected: smooth toy blobs next to the textured kits.
 
 Forest: the walk's trees are recycled ahead of the camera and never pass `GATE_Z + 4`; a
 static grove (same instanced meshes) frames the tavern and stands behind it. Nature kit:
 `Pine_5`, `Pine_2` (trunk only: its 14 low bare branches, cut to budget, turned into crooked
 sticks at eye level — the build keeps the bark's largest piece, `trunkOnly`), `DeadTree_3`,
-`Rock_Medium_2` (≤ 1200 / ≤ 250 tris, 6 draw calls). The dead
+and rocks (`Pine_5` whole, 1.6k tris: cut to budget, the trunks by the path showed their
+corners; the others ≤ 1200, 6 draw calls). The dead
 trees branch only from ~2/3 of their height: within a few metres of the path the frame cut
 them into thick bare poles that read as broken trees (review), so the walk keeps 30 of them
 (was 80) 10–24 m off the camera line, where the whole silhouette shows in the mist. And
@@ -75,9 +78,24 @@ Then they looked like they floated (review), for four reasons, each fixed:
   roots (model height 0 → 0.8);
 - they were the ground's value (~55 of 255 on a frame) next to ferns and pines at 25–30:
   now 32–35;
-- and nothing was under them: a soft contact shadow disc (radius 1.6 × scale, tilted to the
-  ground, one instanced draw call) — at 1.05 the bush hid its own shadow. Pines stand at least their crown
+- and nothing was under them: a soft contact shadow (radius 1.6 × scale; a small grid
+  laid over the ground: a flat disc dived under it and showed a jagged edge) — at 1.05 the bush hid its own shadow. Pines stand at least their crown
 reach + 1.2 m from the camera line, so branches never cross the path.
+
+Who lives here (the world was alive by ear only). Everything follows from the time and the
+camera's place, nothing draws from the layout's random stream:
+- **the owl** (`owl.ts`) sits on the bridge's left handrail, at the crown. Her head follows the
+  visitor, she blinks, bows as she hoots, and at 6.6 m drops off the rail and flies up the
+  path ahead of them, over the trees to the right;
+- **a hare** at the track's right edge 25 m into the walk bolts across it at 8.5 m; white in winter;
+- **eyes** in the bushes within 7.5 m of the track, a pair every 6 m or more, blinking, seen
+  from 26 m and shut at 8. In bushes only: over open ground they were two floating dots;
+- **moths** round the two lanterns at the door, not in winter;
+- **the hall's people** (`patrons.ts`): the keeper wipes his counter, an elder and a
+  redhead sit at the back tables, a hunter with a mug at the front one, a wizard on a bar stool. They
+  turn to the opened door; one waves, one raises the mug. The hall is in view for 3–4 s, so each does one thing;
+- **light behind the closed door**: the hall is hidden until the door opens, and the gratings
+  showed the night behind the house; a warm plane stands there and fades as the leaves move.
 
 ## Camera timeline
 
@@ -117,12 +135,25 @@ The poster and the resume are DOM, not textures.
   `x = ±(W/2)(1 − cos α)`, `z = GATE_Z − (W/2) sin α`, projected.
 - `coverSc = max(1.9 · aspect, 1.06)` — screen-height fraction at which the portrait
   sheet covers the full viewport width. `endSc = coverSc × 1.42` — where the flight ends.
+- The portrait is two images: `portrait-far.webp` (the hatching melted into tone) until the face
+  is 300 device px wide, the engraving from 480, a true crossfade (`plus-lighter`) between.
+  Scaled down, the lines beat with the pixels: stripes across the face for the whole flight.
 - Resume opacity = `easeInOut((sc − coverSc) / (endSc − coverSc))`.
 - Near plane 0.15 because the camera ends ~0.4 m from the sheet on wide screens.
 
 ## Lighting and atmosphere
 
-- Outside: moon (directional `#8aa4e0`, 1.5), hemisphere, cold ambient.
+- Outside: moon (directional `#8aa4e0`, 1.2), a dim fill (0.3) from the visitor's side,
+  hemisphere, cold ambient. The moon lights from the side it hangs on in the sky —
+  ahead-right, (8, 11, −7) — and casts shadows across the path. It lit from behind the
+  visitor before: everything flat, no shadow to see.
+- Cast shadows (`src/scene/shadowMaps.ts`) are baked: every map is drawn once behind the
+  entry gate, because nothing that casts one goes anywhere (animals, falling leaves and the
+  door's leaves cast none), and again if the browser lost the graphics context. The moon has one map for the whole walk
+  (2048 × 4096, low tier 1024 × 2048). The two lanterns at the door and the hearth have a
+  cube map each on the high tier; the wall lanterns do not (each shadowed lamp is paid for by
+  every pixel of the hall). The forest's shaders leave the lamps' lookups out. Leaves take
+  only 50–70 % of a shadow, as if light came through them, or the crowns went black.
   Fog `FogExp2`, moonlit mist: linear (0.036, 0.046, 0.066), density 0.032 — lighter than
   the trees, so the forest fades in layers and the far end of the path glows (it was
   `#0d1626` / 0.028: everything faded to black). Retuned on purpose against references.
@@ -149,8 +180,8 @@ The poster and the resume are DOM, not textures.
   undergrowth keep clear of the wing and the yard in front of it.
 - A variable `inside` (0 → 1) drives the transition as the doors open and the camera enters:
   fog → `#1a1209` at 0.005, moon and the cold night fill out, warm ambient up, tavern fires
-  up, street lanterns and mist out. The moon went down only 85 % at first: a directional
-  light has no shadows here, so it lit the hall through the roof and the walls read as by day.
+  up, street lanterns and mist out. The moon went down only 85 % at first: it had no shadows
+  then, so it lit the hall through the roof and the walls read as by day (its fill still has none).
 - The hall is lit in pools (interior references: lanterns over the tables, warm walls): a
   low warm fill (`0.12 · cfg.hall`, was 0.5), the hearth, the post's lanterns, the poster's
   light and two wall lanterns. The chandeliers gave their lights to the wall lanterns —
@@ -183,7 +214,7 @@ All files in `public/audio`, MP3. Everything positional is mono.
 | `fire.mp3` (mono, 6 s loop) | Torch | positional, ref 1.1, rolloff 1.7, vol 0.8 — denoised, do not re-layer raw copies |
 | `fire.mp3` | Hearth | positional, playback 0.72, ref 3.2, rolloff 1.1, vol 1.4·inside |
 | `step0–5.mp3` | Footsteps | one per `floor(stride / π)`, never the same twice in a row, rate 0.92–1.08, gain 0.5–0.75, pan ±0.2 alternating |
-| `owl0–2.mp3` | Distant owls | 3 per walk, first at 9 s then every 13–22 s, gain 0.32, pan ±0.7, lowpass 2.2 kHz |
+| `owl0–2.mp3` | Distant owls | 3 per walk, first at 9 s then every 13–22 s, gain 0.32, pan ±0.7, lowpass 2.2 kHz; the first is the owl on the bridge: gain 0.42, pan −0.12, lowpass 3.6 kHz |
 | `sign0–2.mp3` | Tavern sign creak | positional at the sign, every 3.5–8 s while outside |
 | `door.mp3` | Latch + creak | positional at the door, on `open` start |
 | `whoosh.mp3` | Fly accent | on `fly` start, delayed 0.55 s (its peak at 0.48 s meets max camera speed ~1 s in) |
@@ -195,7 +226,8 @@ Entry requires a click (browser autoplay policy). The gate also hides decoding t
 ## Known placeholders
 
 - Ground and path are procedural (terrain shader), no kit ground tiles.
-- Custom boxes wearing kit materials (`src/scene/kitbox.ts`): door lintel filler, sill,
+- Custom boxes wearing kit materials (`src/scene/kitbox.ts`; the wooden ones have rounded
+  edges): door lintel filler, sill,
   notice post, hearth and its mantel, bar top. The kits have no fireplace or notice board.
 - Poster copy. (The resume content behind it is real, from the CV.)
 - The tavern sign and the board over the door are canvas textures («TAVERN», «ALE · STEW · BEDS»).

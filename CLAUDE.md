@@ -20,7 +20,7 @@ Repository:
 
 - `src/` — the app (below). `public/` — only files the page loads (models, audio, CV, icons).
 - `assets-src/` — raw sources, committed but never shipped: `kits/` (Quaternius glTF
-  exports incl. `Character/`; two KayKit rocks), `audio/` (original freesound recordings).
+  exports incl. `Character/`), `refined/` (kit models with rounded edges, made by `scripts/assets/bevel.py`), `audio/` (original freesound recordings).
   See its README.
 - `scripts/` — build tools (`assets/`, `voice/`, `portrait/`). `docs/` — spec, prototype, voice script.
 
@@ -31,10 +31,14 @@ Repository:
   `kitbox` (boxes wearing kit materials), `sky` (dome: gradient, stars, moon), `terrain`
   (ground + the path painted in its shader, `pathX` meander, the windows' and the open door's light painted on it), `forest` (walk trees + the
   static grove around the tavern; broadleaf trees where a theme colours them), `ground` (path
-  dressing), `foliage` (leaf-card materials lit from above), `leaves` (a theme's falling leaves or snow), `snow` (snow on up-facing surfaces; `outdoors` for the materials the facade shares with the hall), `evergreen` (fir sprigs, bows, parcels: two materials), `xmas` (garland, wreath, yard tree; the hall's dressing, hidden until the door opens), `harvest` (autumn's crates, set on their supports by rays), `waylights` (winter's lantern posts along the walk, in the facade's batch), `grade` (the building kits' night colours, fading out inside), `windows` (the curtained window shader), `shadows` (every contact shadow, one instanced mesh), `wind` (plants sway on the audible gusts), `hearth` (the fire, hidden until the door opens), `frost` (winter's icicles and snow banks), `brookShape` (the brook's course: pure functions the terrain, the dressing and the water share) and `brook` (its water, humpback footbridge — the walk climbs it — and banks; ice with open windows and steam in winter, leaves in autumn), `undergrowth` (bushes,
+  dressing), `foliage` (leaf-card materials lit from above), `leaves` (a theme's falling leaves or snow), `snow` (snow on up-facing surfaces; `outdoors` for the materials the facade shares with the hall), `evergreen` (fir sprigs, bows, parcels: two materials), `xmas` (garland, wreath, yard tree; the hall's dressing, hidden until the door opens), `harvest` (autumn's crates, set on their supports by rays), `waylights` (winter's lantern posts along the walk, in the facade's batch), `grade` (the building kits' night colours, fading out inside), `windows` (the curtained window shader), `shadows` (every contact shadow, one mesh of patches laid over the ground), `shadowMaps` (the moon's and the lamps' cast shadows, baked once behind the gate: nothing that casts one may move; `castsNone` for what lies on the ground), `rocks` (every stone, made in code: worn and smooth), `turf` (short grass along the track, near patches only), `wind` (plants sway on the audible gusts), `hearth` (the fire, hidden until the door opens), `frost` (winter's icicles and snow banks), `brookShape` (the brook's course: pure functions the terrain, the dressing and the water share) and `brook` (its water, humpback footbridge — the walk climbs it — and banks; ice with open windows and steam in winter, leaves in autumn), `undergrowth` (bushes,
   ferns, tall grass, mushrooms), `fireflies`, `tavern` (facade with the jettied upper
   storey, the side wing on the right — `JETTY`/`WING` in `config.ts` — yard), `hall` (the
-  room behind the door: timber bays, lanterns over the front tables, hearth, bar), `post`.
+  room behind the door: timber bays, lanterns over the front tables, hearth, bar; `revealHall`), `patrons`
+  (the keeper and four guests who notice the visitor; |x| > .52: the poster is DOM, always on top),
+  `owl` (on the bridge's rail; the first hoot is hers), `wildlife` (the hare, eyes in the bushes, moths;
+  built with `shapes`, coloured by vertex), `post`. The animals follow from the time and the camera, so a replay
+  needs no reset; whatever leaves its place is `castsNone` (a baked shadow would stay).
   Anything placed near the tavern (trees, undergrowth, terrain yard) checks `WING` too.
   Anything standing on the ground uses `surfaceY` (the rendered triangles), never the smooth
   height function: on the old 5 m grid ~40 % of stones and grass floated (up to 0.8 m) and
@@ -75,12 +79,19 @@ Repository:
   (one file per kit, models as named root nodes): simplification to budget, 1K WebP
   textures, meshopt. Fails the build if a budget is exceeded. Writes `manifest.json`
   (tris + bounds per model) — use it for placement numbers.
+- `scripts/assets/bevel.py` — rounds the edges of the building's and furniture's models in
+  Blender (headless, the command is in the file) into `assets-src/refined/`, committed; the build
+  takes the geometry from there and fails if a model's bounds moved by more than 2 cm.
+- `scripts/assets/patrons.mjs` — the hall's people from the Character pack: posed (no clips left), clothes
+  repainted, one vertex-coloured primitive each → `public/models/patrons.glb`. Runs after the build in `npm run assets`.
 - `scripts/portrait/engrave.mjs` — the WANTED portrait (`public/portrait.webp`: the poster's
   face box and the hero frame, one file so the handover stays seamless) engraved from Anton's
   photo: line hatching bent round the form, cross-hatching in the shadows, an oval vignette.
   `node scripts/portrait/engrave.mjs <photo> [--preview <png>]`. The photo is never committed
   or published (his choice: a drawing made from it, not the photo). `og.jpg` has no generator:
-  the same engraving was composited into its poster's frame by hand.
+  the same engraving was composited into its poster's frame by hand. `--far` makes
+  `portrait-far.webp` from the engraving, its lines melted into tone: far away Chrome's downscale turned
+  the hatching into stripes, so `portal.ts` (`drawPortrait`) fades from this copy to the lines as the face grows.
 - `scripts/voice/` — `generate.mjs` synthesised the placeholder voices (Kokoro, offline);
   `elevenlabs.mjs` voices the innkeeper through the ElevenLabs API. Own `package.json`, so
   CI never installs them. **Both overwrite the real recordings** (`generate` writes the walk
@@ -107,8 +118,8 @@ Repository:
   rest of the code moves and flickers. Walk 86 → 47 draw calls, hall 37 → 31. After the
   night retune (sky, undergrowth, fireflies, grove, yard): walk 58 calls, 722k tris high /
   427k low (was 49, 539k / 333k); with the exterior rework (jetty, side wing, boards),
-  whole (unsimplified) bushes with contact shadows, KayKit path rocks and 30 dead trees
-  (was 80): 61 calls, 706k / 420k; autumn theme 66 calls, 842k / 496k; winter 55, 684k / 407k; Christmas 63, 691k / 413k; after the theme polish (`docs/themes.md`) autumn 67, winter 56–57, Christmas 62 / 720k / 423k; after the scene pass summer 64 (the swinging sign +3), autumn 70, winter 61, Christmas 67; with the brook (+3: water, reeds, stones) summer 67, autumn 73, winter 64 — check FPS on a phone.
+  whole (unsimplified) bushes with contact shadows, path rocks and 30 dead trees
+  (was 80): 61 calls, 706k / 420k; autumn theme 66 calls, 842k / 496k; winter 55, 684k / 407k; Christmas 63, 691k / 413k; after the theme polish (`docs/themes.md`) autumn 67, winter 56–57, Christmas 62 / 720k / 423k; after the scene pass summer 64 (the swinging sign +3), autumn 70, winter 61, Christmas 67; with the brook (+3: water, reeds, stones) summer 67, autumn 73, winter 64; after the shadows, rounded models and turf summer 62 calls / 1.04M tris high / 599k low, autumn 68 / 1.16M, Christmas 62 / 976k (the hall stays hidden until the door opens); with the animals and the hall's guests (+5–6 calls walking, five in the hall; the contact shadows' patches +30k tris) summer 68 / 1.08M / 626k low, autumn 74 / 1.21M, winter 63 / 1.0M, Christmas 69 / 1.02M — check FPS on a phone.
 - FPS guard (`app.ts`): below 28 fps in 2 s windows lowers the pixel ratio (−25 %/step,
   floor 0.5); below 12 fps at the floor lands on the site. `?noguard` for tests.
 - Dev only: `window.__tavern` exposes scene/camera/renderer/state for numeric checks.
@@ -217,8 +228,8 @@ Decisions (keep them unless the look is retuned on purpose):
 ## Next, in order
 
 1. ~~Port (above).~~
-2. ~~Assets — Quaternius CC0 kits~~ (done: forest 6 draw calls, tree ≤ 1200, rock ≤ 250,
-   textures 1K; building on the kit grid). Path edges dressed with kit pebbles, KayKit
+2. ~~Assets — Quaternius CC0 kits~~ (done: forest 6 draw calls, tree ≤ 1200,
+   textures 1K; building on the kit grid). Path edges dressed with pebbles,
    rocks and grass (`scene/ground.ts`, 4 draw calls); the track is painted by the terrain shader.
 3. ~~Voiceover + timeline inversion~~ (done: narration length sets the walk; real recordings now — see Voices).
 4. ~~Mobile/perf~~ (done: draw calls walk 356 → 86, hall 167 → 37; low tier 278k tris
@@ -241,6 +252,8 @@ Decisions (keep them unless the look is retuned on purpose):
    CC0) packed as `public/models/narrator.glb` (Idle only, 6.3k tris). The pack faces +Z
    and has no facial rig: speech is head nods / torso sway / right-hand gesture driven by
    the voice RMS, layered on Idle; the neck follows the pointer; a nod greets on the intro.
+   The hand is a second pose (`aim`, `src/rig.ts`, shared with the hall's guests), held through a
+   phrase: hanging, it is below the round frame. three drops the dots of bone names (`UpperArmR`).
    Offsets are removed before each mixer update — Idle does not rewrite every bone, and
    additive offsets on those bones accumulated until the head left the portrait.
    Swap the character: `CHARACTER.src` in `scripts/assets/build.mjs`, then `npm run assets`.
@@ -248,8 +261,7 @@ Decisions (keep them unless the look is retuned on purpose):
    4 s into the walk (`preloadNarrator`), the avatar's renderer is created on idle after
    landing. Lines to record for a real voice: `docs/voice-script.md`.
 
-Ideas for later (not scheduled): patrons in the hall (Character pack, idle at the back
-tables; skinned meshes — measure the cost first). Tried and dropped: Poly Haven's realistic
+Tried and dropped: Poly Haven's realistic
 trees, rocks and grass (a look test, `docs/themes.md`): another style, and a fir realized
 from its geometry nodes is ~12M triangles — the scene stays low-poly.
 
