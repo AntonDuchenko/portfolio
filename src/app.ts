@@ -27,6 +27,7 @@ import { buildBrook, updateBrook } from './scene/brook';
 import { dry } from './scene/brookShape';
 import { addGlobalLights, LEGACY, setMoon, torch, updateFires, updateTorch, warmAmb } from './scene/lights';
 import { buildSky, updateSky } from './scene/sky';
+import { buildPatrons, loadPatrons, updatePatrons } from './scene/patrons';
 import { buildPost, noticeGlow } from './scene/post';
 import { fog, renderer, scene, time } from './scene/stage';
 import { gradeBuildingKits, nightGrade } from './scene/grade';
@@ -186,6 +187,7 @@ function frame() {
   updateBrook(dt);
   swingSign(t);
   updateHearth(t, state.doorAngle > 0);
+  updatePatrons(t, state.doorAngle);
   updateForest(camZ);
   updateTurf(camZ);
   if (room) revealHall(room, state.doorAngle);
@@ -205,7 +207,7 @@ addEventListener('resize', () => {
 
 // A failure here surfaces on the enter button through the unhandledrejection handler in
 // index.html (hard rule 8), so the chain is deliberately left without a catch.
-void Promise.all([loadKits(), loadAudio()]).then(async ([, bufs]) => {
+void Promise.all([loadKits(), loadAudio(), loadPatrons()]).then(async ([, bufs]) => {
   gradeBuildingKits();                                // the building's night colours, before anything is built
   // timeline inversion: the narration's length sets the walk's length
   const walkTime = buildSchedule(LINES.map((_, i) => bufs?.[voiceName(i)]?.duration ?? null));
@@ -222,6 +224,7 @@ void Promise.all([loadKits(), loadAudio()]).then(async ([, bufs]) => {
   const front = buildFacade();
   const hall = buildHall();
   buildPost(hall);
+  const people = buildPatrons(hall.inside);
   buildWayLights(front, lamps);
   buildBrook(front);                                  // the brook across the walk, its bridge and banks
   buildXmas(front);                                   // the holiday's dressing, outside and in
@@ -229,7 +232,7 @@ void Promise.all([loadKits(), loadAudio()]).then(async ([, bufs]) => {
   buildFrost(front, state.startZ);                    // winter: icicles, snow banks
   buildShadows();                                     // every contact shadow added above, one draw call
   // static batching: one draw call per material for the building and its props
-  const mf = mergeStatic(front, [...leaves.map(l => l.pivot), sign]), mh = mergeStatic(hall.tav), mi = mergeStatic(hall.inside);
+  const mf = mergeStatic(front, [...leaves.map(l => l.pivot), sign]), mh = mergeStatic(hall.tav), mi = mergeStatic(hall.inside, people);
   mergeStatic(sign);                                  // the swinging sign batched on its own pivot
   console.info(`merged meshes: facade ${mf.before} → ${mf.after}, hall ${mh.before} → ${mh.after}, inside ${mi.before} → ${mi.after}`);
   batchSprites(scene);                                // glow sprites: one draw call per kind

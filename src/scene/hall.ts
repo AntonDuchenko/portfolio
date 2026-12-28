@@ -1,4 +1,4 @@
-import { Box3, Group } from 'three';
+import { Box3, Group, Mesh, MeshBasicMaterial, PlaneGeometry } from 'three';
 import { D, FLOOR_Y, GATE_Z, JETTY, MOD, STOREY, TAV_END, TAV_H, TAV_HW, TAV_LEN, WALL_IN, WING } from '../config';
 import { rand } from '../random';
 import { kitBox } from './kitbox';
@@ -25,9 +25,17 @@ export const MANTEL = {
   front: HEARTH_FACE + .28, top: FLOOR_Y + HEARTH_OPEN.h + .35, len: HEARTH_W + .3, z: D(HEARTH_D), breast: HEARTH_FACE
 };
 
-/** what stands in the hall shows from the moment the door opens */
+/* The hall's light, seen through the door's gratings and over its leaves while `inside` is
+   hidden: without it they showed the night on the far side of the house. */
+const doorGlow = new Mesh(new PlaneGeometry(2.6, 3.2), new MeshBasicMaterial({ color: 0x9a6a34, transparent: true, depthWrite: false }));
+doorGlow.position.set(0, 1.6, D(.5));
+const GLOW_GONE = .3;                               // rad of the door: before the leaves reach it (.46)
+
+/** what stands in the hall shows from the moment the door opens, the glow fades into it */
 export function revealHall(inside: Group, doorAngle: number) {
   inside.visible = doorAngle > 0;
+  doorGlow.material.opacity = 1 - doorAngle / GLOW_GONE;
+  doorGlow.visible = doorGlow.material.opacity > 0;
 }
 
 /** Returns the hall: `tav`, its shell (seen from outside too), and `inside`, everything in the
@@ -43,6 +51,7 @@ export function buildHall() {
   bar(inside);
   tables(inside);
   chandeliers(inside);
+  scene.add(doorGlow);
   return { tav, inside, beamBottom: BEAM_BOTTOM };
 }
 

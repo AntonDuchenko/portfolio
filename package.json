@@ -8,7 +8,7 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit && tsc -p tests --noEmit",
-    "assets": "node scripts/assets/build.mjs",
+    "assets": "node scripts/assets/build.mjs && node scripts/assets/patrons.mjs",
     "test": "playwright test",
     "lint": "eslint ."
   },

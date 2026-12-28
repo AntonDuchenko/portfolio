@@ -14,6 +14,13 @@ test('gate explains the scene and becomes enterable', async ({ page }) => {
   expect(errors()).toEqual([]);
 });
 
+test('the scene opens without the hall\'s guests', async ({ page }) => {
+  await page.route('**/patrons.glb*', route => route.abort());
+  await page.goto('./?softgl&noguard&quality=low&seed=1');
+  await expect(page.locator('#enter')).toBeEnabled({ timeout: 120_000 });
+  await expect(page.locator('#enter')).toHaveText(/^Take the trail( \(no sound\))?$/);
+});
+
 test('the scene hands over to the page', async ({ page }) => {
   const errors = collectErrors(page);
   await virtualClock(page);
