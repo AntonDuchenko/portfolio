@@ -1,8 +1,10 @@
 import { BufferAttribute, BufferGeometry, Color, type Material, Mesh, MeshStandardMaterial, Vector4 } from 'three';
 import { GATE_Z, JETTY, MOD, TAV_END, TAV_HW, WING } from '../config';
+import { Q } from '../quality';
 import { look } from '../theme/themes';
 import { BAND, BROOK, BROOK_GLSL, brookCut, brookValley } from './brookShape';
 import { SNOW } from './snow';
+import { castsNone } from './shadowMaps';
 import { scene } from './stage';
 
 /* The ground: four 170 × 80 m strips along the route and past the tavern, a height field
@@ -134,6 +136,7 @@ float pathX(float z) {
   float k = clamp((z - (uGate + 4.)) / 12., 0., 1.);
   return (sin(z * .043 + 1.1) * .42 + sin(z * .117 + .3) * .18) * k;
 }
+float clod(vec2 p) { return tn(p * 3.1) * .5 + tn(p * 8.7) * .32 + tn(p * 21.) * .18; }
 ${BROOK_GLSL}
 ${LIGHT_GLSL}`;
 const PAINT_GLSL = /* glsl */`
@@ -210,6 +213,21 @@ const PAINT_GLSL = /* glsl */`
    way light falls on it: faint on the dark earth, a warm pool on snow. The open door pours
    the hall's light out (`doorSpill`, set with the door's angle). */
 const WINDOW_LIGHT = 3.2;
+/* Relief in the light (high tier): clods, grit and footprints turn the surface's normal, so the
+   ground is not a smooth sheet under the lanterns. By differences of the noise's height, only
+   where a pixel is smaller than the grain; softer under snow. */
+const RELIEF_GLSL = /* glsl */`
+{
+  vec2 w = vTerrW.xz;
+  float fine = 1. - smoothstep(.01, .06, length(fwidth(w)));
+  if (fine > 0.) {
+    vec2 e = vec2(.03, 0.);
+    float h = clod(w);
+    vec2 slope = vec2(clod(w + e.xy) - h, clod(w + e.yx) - h) / e.x;
+    vec3 up = vec3(-slope.x, 0., -slope.y) * fine * mix(.05, .03, uSnow);
+    normal = normalize(normal + (viewMatrix * vec4(up, 0.)).xyz);
+  }
+}`;
 export const doorSpill = { value: 0 };
 
 const earth = new MeshStandardMaterial({ roughness: 1 });
@@ -230,6 +248,7 @@ earth.onBeforeCompile = sh => {
   sh.fragmentShader = sh.fragmentShader
     .replace('#include <common>', '#include <common>\n' + PATH_GLSL)
     .replace('#include <color_fragment>', '#include <color_fragment>\n' + PAINT_GLSL)
+    .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n' + (Q.tier === 'high' ? RELIEF_GLSL : ''))
     .replace('#include <emissivemap_fragment>',
       `#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * windowLight(vTerrW.xz) * ${WINDOW_LIGHT.toFixed(2)};`);
 };
@@ -260,6 +279,6 @@ export function buildTerrain() {
     }
     const g = new BufferGeometry();
     g.setAttribute('position', new BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
-    scene.add(new Mesh(g, earth));
+    scene.add(castsNone(new Mesh(g, earth)));
   }
 }

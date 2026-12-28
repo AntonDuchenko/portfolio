@@ -59,14 +59,14 @@ const yard = (x: number, z: number) => (Math.abs(x) < TAV_HW + .6 && z > TAV_END
 // the plain bush wears the twisted tree's red leaves: keep their pattern (the texture's
 // brightness) in a dark night green, a little darker than the ferns (lit from above, the
 // whole bush catches the sky light)
-const greenBush = (m: Material) => foliage(m, tinted(...(look.bush ?? [.05, .07, .042])));
+const greenBush = (m: Material) => foliage(m, tinted(...(look.bush ?? [.075, .1, .066])));
 // the flowering bush: leaves a shade darker than the ferns' night tint (a copy — the window
 // boxes keep the untinted leaves under their lanterns), the flowers dimmed and cooled
 const flowerBush = (m: Material) => {
   const petals = m.name === 'Flowers' ? look.recolor?.Flowers : undefined;   // a season's own flowers (autumn)
   const g = foliage(m, petals ? repainted(...petals) : '');
   // repainted, they are dimmed without the cooling: blue on orange turned them to mud
-  g.color.multiply(new Color(m.name === 'Flowers' ? (petals ? 0x9a9a9a : 0x606680) : look.bloomLeaves ?? 0x27322f));
+  g.color.multiply(new Color(m.name === 'Flowers' ? (petals ? 0x9a9a9a : 0x606680) : look.bloomLeaves ?? 0x303d3a));
   return g;
 };
 
@@ -102,8 +102,8 @@ export function buildUndergrowth(startZ: number, clear: (x: number, z: number) =
   }
 
   const free = (p: Item) => !yard(p.x, p.z) && clear(p.x, p.z);
-  contactShadows([...lay('bush', bush.filter(free), greenBush, true),
-    ...lay('flowers', bloom.filter(free), flowerBush, true)], 1.6);
+  const bushes = [...lay('bush', bush.filter(free), greenBush, true), ...lay('flowers', bloom.filter(free), flowerBush, true)];
+  contactShadows(bushes, 1.6);
   lay('fern', fern.filter(free));
   lay('tallgrass', tall.filter(p => clear(p.x, p.z)));
   lay('mushroom', shroom);

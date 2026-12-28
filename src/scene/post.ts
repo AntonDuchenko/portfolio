@@ -12,7 +12,7 @@ export const noticeGlow = new RescaledPointLight(0xffc98a, 8);
 
 /** The notice post with the WANTED poster. The poster itself is DOM (see portal/).
  *  It stands on the floor and carries the tie beam at d = 10. */
-export function buildPost({ tav, beamBottom }: { tav: Group; beamBottom: number }) {
+export function buildPost({ inside: tav, beamBottom }: { inside: Group; beamBottom: number }) {
   const dark = { mat: 'MI_WoodTrim', strip: 'dark' } as const;
   const h = beamBottom - FLOOR_Y;
   tav.add(kitBox(POST_W, h, POST_W, dark, 0, FLOOR_Y + h / 2, POST_Z));

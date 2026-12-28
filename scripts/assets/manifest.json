@@ -2,7 +2,7 @@
  "forest": {
   "pine_a": {
    "src": "Pine_5",
-   "tris": 1174,
+   "tris": 1646,
    "min": [
     -2.988,
     -0.235,
@@ -70,65 +70,9 @@
     3.035
    ]
   },
-  "rock": {
-   "src": "Rock_Medium_2",
-   "tris": 244,
-   "min": [
-    -1.714,
-    -0.051,
-    -1.159
-   ],
-   "max": [
-    1.335,
-    1.848,
-    1.32
-   ]
-  },
-  "pebble": {
-   "src": "Pebble_Round_1",
-   "tris": 34,
-   "min": [
-    -0.22,
-    -0.007,
-    -0.16
-   ],
-   "max": [
-    0.263,
-    0.088,
-    0.195
-   ]
-  },
-  "edge_rock": {
-   "src": "Rock_3_A_Color1",
-   "tris": 84,
-   "min": [
-    -0.53,
-    -0.465,
-    -0.415
-   ],
-   "max": [
-    0.427,
-    0.394,
-    0.393
-   ]
-  },
-  "edge_slab": {
-   "src": "Rock_3_E_Color1",
-   "tris": 84,
-   "min": [
-    -0.556,
-    -0.592,
-    -0.583
-   ],
-   "max": [
-    0.589,
-    0.696,
-    0.598
-   ]
-  },
   "grass": {
    "src": "Grass_Common_Short",
-   "tris": 90,
+   "tris": 155,
    "min": [
     -0.356,
     -0.022,
@@ -156,7 +100,7 @@
   },
   "fern": {
    "src": "Fern_1",
-   "tris": 220,
+   "tris": 288,
    "min": [
     -1.381,
     -0.077,
@@ -214,7 +158,7 @@
  "village": {
   "Wall_UnevenBrick_Straight": {
    "src": "Wall_UnevenBrick_Straight",
-   "tris": 56,
+   "tris": 158,
    "min": [
     -1,
     0,
@@ -228,7 +172,7 @@
   },
   "Wall_UnevenBrick_Window_Wide_Flat": {
    "src": "Wall_UnevenBrick_Window_Wide_Flat",
-   "tris": 88,
+   "tris": 190,
    "min": [
     -1,
     0,
@@ -242,7 +186,7 @@
   },
   "Wall_Plaster_Straight": {
    "src": "Wall_Plaster_Straight",
-   "tris": 86,
+   "tris": 301,
    "min": [
     -1,
     -0.002,
@@ -256,7 +200,7 @@
   },
   "Wall_Plaster_Window_Wide_Flat": {
    "src": "Wall_Plaster_Window_Wide_Flat",
-   "tris": 96,
+   "tris": 234,
    "min": [
     -1,
     0,
@@ -270,7 +214,7 @@
   },
   "Wall_Plaster_Window_Wide_Round": {
    "src": "Wall_Plaster_Window_Wide_Round",
-   "tris": 124,
+   "tris": 262,
    "min": [
     -1,
     0,
@@ -284,7 +228,7 @@
   },
   "Wall_Plaster_WoodGrid": {
    "src": "Wall_Plaster_WoodGrid",
-   "tris": 248,
+   "tris": 696,
    "min": [
     -1,
     0,
@@ -298,7 +242,7 @@
   },
   "Corner_Exterior_Wood": {
    "src": "Corner_Exterior_Wood",
-   "tris": 12,
+   "tris": 108,
    "min": [
     -0.105,
     0,
@@ -312,7 +256,7 @@
   },
   "Wall_BottomCover": {
    "src": "Wall_BottomCover",
-   "tris": 36,
+   "tris": 105,
    "min": [
     -1,
     -0.117,
@@ -326,7 +270,7 @@
   },
   "Door_8_Flat": {
    "src": "Door_8_Flat",
-   "tris": 986,
+   "tris": 4000,
    "min": [
     -0.046,
     0.035,
@@ -335,12 +279,12 @@
    "max": [
     1.072,
     2.135,
-    0.092
+    0.091
    ]
   },
   "Window_Wide_Flat1": {
    "src": "Window_Wide_Flat1",
-   "tris": 160,
+   "tris": 544,
    "min": [
     -0.804,
     0.944,
@@ -354,7 +298,7 @@
   },
   "Window_Wide_Round1": {
    "src": "Window_Wide_Round1",
-   "tris": 354,
+   "tris": 850,
    "min": [
     -0.682,
     1.016,
@@ -382,14 +326,14 @@
   },
   "Roof_Front_Brick6": {
    "src": "Roof_Front_Brick6",
-   "tris": 328,
+   "tris": 1742,
    "min": [
-    -3.347,
-    -0.132,
+    -3.36,
+    -0.145,
     -0.335
    ],
    "max": [
-    3.348,
+    3.361,
     4.384,
     0.794
    ]
@@ -438,7 +382,7 @@
   },
   "Roof_Support2": {
    "src": "Roof_Support2",
-   "tris": 84,
+   "tris": 282,
    "min": [
     -0.1,
     -0.677,
@@ -452,16 +396,16 @@
   },
   "WindowShutters_Wide_Round_Open": {
    "src": "WindowShutters_Wide_Round_Open",
-   "tris": 136,
+   "tris": 464,
    "min": [
-    -1.2,
+    -1.199,
     1.093,
-    0.091
+    0.095
    ],
    "max": [
-    1.104,
-    2.74,
-    0.563
+    1.102,
+    2.739,
+    0.559
    ]
   },
   "Prop_Vine1": {
@@ -522,7 +466,7 @@
   },
   "Door_4_Round": {
    "src": "Door_4_Round",
-   "tris": 1228,
+   "tris": 2594,
    "min": [
     -0.043,
     0.033,
@@ -531,7 +475,7 @@
    "max": [
     1.072,
     2.356,
-    0.092
+    0.091
    ]
   },
   "Wall_UnevenBrick_Window_Thin_Round": {
@@ -606,27 +550,27 @@
   },
   "Prop_Wagon": {
    "src": "Prop_Wagon",
-   "tris": 1672,
+   "tris": 3936,
    "min": [
     -0.979,
     0.003,
-    -3.15
+    -3.148
    ],
    "max": [
     0.972,
-    1.532,
-    0.874
+    1.53,
+    0.871
    ]
   }
  },
  "props": {
   "Table_Large": {
    "src": "Table_Large",
-   "tris": 986,
+   "tris": 3804,
    "min": [
     -1.424,
     0.001,
-    -0.542
+    -0.541
    ],
    "max": [
     1.424,
@@ -636,30 +580,30 @@
   },
   "Bench": {
    "src": "Bench",
-   "tris": 404,
+   "tris": 2020,
    "min": [
     -1.388,
     -0.007,
-    -0.262
+    -0.261
    ],
    "max": [
     1.388,
-    0.526,
-    0.272
+    0.525,
+    0.271
    ]
   },
   "Stool": {
    "src": "Stool",
-   "tris": 152,
+   "tris": 1118,
    "min": [
-    -0.238,
+    -0.236,
     -0.006,
-    -0.238
+    -0.236
    ],
    "max": [
-    0.237,
+    0.235,
     0.582,
-    0.237
+    0.235
    ]
   },
   "Chair_1": {
@@ -678,7 +622,7 @@
   },
   "Barrel": {
    "src": "Barrel",
-   "tris": 824,
+   "tris": 1426,
    "min": [
     -0.349,
     0.003,
@@ -706,16 +650,16 @@
   },
   "Cabinet": {
    "src": "Cabinet",
-   "tris": 2388,
+   "tris": 4520,
    "min": [
     -0.681,
     0,
-    -0.181
+    -0.179
    ],
    "max": [
     0.681,
-    0.998,
-    0.177
+    0.997,
+    0.176
    ]
   },
   "Shelf_Small_Bottles": {
@@ -734,7 +678,7 @@
   },
   "Shelf_Simple": {
    "src": "Shelf_Simple",
-   "tris": 480,
+   "tris": 1172,
    "min": [
     -0.593,
     -0.201,
@@ -748,14 +692,14 @@
   },
   "Mug": {
    "src": "Mug",
-   "tris": 268,
+   "tris": 532,
    "min": [
     -0.07,
     -0.005,
     -0.075
    ],
    "max": [
-    0.122,
+    0.121,
     0.179,
     0.072
    ]
@@ -832,9 +776,9 @@
   },
   "Crate_Wooden": {
    "src": "Crate_Wooden",
-   "tris": 1576,
+   "tris": 4432,
    "min": [
-    -0.426,
+    -0.425,
     -0.052,
     -0.454
    ],

@@ -7,6 +7,7 @@ import { GATE_Z, TAV_END, TAV_HW, WING } from '../config';
 import { Q } from '../quality';
 import { rand } from '../random';
 import { look } from '../theme/themes';
+import { castsNone } from './shadowMaps';
 import { scene } from './stage';
 import { pathX, surfaceY } from './terrain';
 
@@ -50,7 +51,7 @@ export function buildLeaves() {
     : new MeshStandardMaterial({ map: leafTexture(), alphaTest: .5, side: DoubleSide, roughness: 1 });
   mesh = new InstancedMesh(new PlaneGeometry(snow ? .06 : .11, snow ? .06 : .11), mat, n);
   mesh.instanceMatrix.setUsage(DynamicDrawUsage);
-  mesh.frustumCulled = false;
+  mesh.frustumCulled = false; castsNone(mesh);
   const cols = (look.leaves ?? []).map(c => new Color(c).multiplyScalar(.5));   // night: half the day colour
   for (let i = 0; i < n; i++) {
     leaves.push({

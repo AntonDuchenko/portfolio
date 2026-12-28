@@ -1,6 +1,6 @@
 // Builds public/models/{forest,village,props}.glb from the Quaternius kits.
 //
-//   node scripts/assets/build.mjs
+//   node scripts/assets/build.mjs      (after bevel.py, if a refined model has to change)
 //
 // Each kit becomes ONE .glb (shared textures are stored once). Every model is a root
 // node named by its key below; the scene clones nodes by name (src/scene/assets.ts).
@@ -15,7 +15,7 @@ import {
   dedup, getBounds, mergeDocuments, meshopt, prune, resample, textureCompress, weld
 } from '@gltf-transform/functions';
 import { MeshoptEncoder, MeshoptSimplifier } from 'meshoptimizer';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import sharp from 'sharp';
@@ -31,19 +31,18 @@ const VARIANTS = [
 const NATURE = 'assets-src/kits/Stylized Nature MegaKit[Standard]/glTF';
 const VILLAGE = 'assets-src/kits/Medieval Village MegaKit[Standard]/Medieval Village MegaKit[Standard]/glTF';
 const PROPS = 'assets-src/kits/Fantasy Props MegaKit[Standard]/Exports/glTF';
-// two rocks from KayKit's Forest Nature Pack (CC0, Kay Lousberg): solid faceted boulders
-// made to sit half sunk, one gradient atlas — the Nature kit's path slabs read as a cartoon
-// pavement on the dark track
-const KAYKIT = 'assets-src/kits/KayKit Forest Nature Pack/glTF';
+// timber and furniture with their edges rounded in Blender (bevel.py): geometry only, the
+// materials come from the kit's own file
+const REFINED = join(ROOT, 'assets-src/refined');
 
-/* key: { src, tris: {material: target triangles}, budget, dir? (another kit's folder),
+/* key: { src, tris: {material: target triangles}, budget,
    trunkOnly? (a material whose largest connected piece alone is kept) } */
 const KITS = {
   forest: {
     dir: NATURE,
     dropNormalMaps: true,          // night + fog: normal maps are invisible at forest distance
     items: {
-      pine_a: { src: 'Pine_5', tris: { Bark_NormalTree: 140, Leaves_Pine: 1040 }, budget: 1200 },
+      pine_a: { src: 'Pine_5', budget: 1650 },    // whole: cut to 140, the trunks by the path showed their corners
       // Pine_2's bark is the trunk plus 14 bare branch pieces under the lowest needles
       // (y 0.9–2.3): cut to budget they turned into long crooked sticks poking out at eye
       // level (review) — only the trunk is kept
@@ -54,18 +53,13 @@ const KITS = {
       oak_a: { src: 'CommonTree_3', tris: { Bark_NormalTree: 520 }, budget: 2350 },
       oak_b: { src: 'CommonTree_5', tris: { Bark_NormalTree: 520 }, budget: 1850 },
       snag: { src: 'DeadTree_3', tris: { Bark_DeadTree: 1180 }, budget: 1200 },
-      rock: { src: 'Rock_Medium_2', budget: 250 },
-      // the path's edges (src/scene/ground.ts): pebbles, rocks and grass — many instances
-      // each, so they are cut hard; they are seen at walking pace
-      pebble: { src: 'Pebble_Round_1', tris: { PathRocks: 40 }, budget: 50 },
-      edge_rock: { dir: KAYKIT, src: 'Rock_3_A_Color1', budget: 100 },
-      edge_slab: { dir: KAYKIT, src: 'Rock_3_E_Color1', budget: 100 },
-      grass: { src: 'Grass_Common_Short', tris: { Grass: 90 }, budget: 100 },
+      // (the stones are made in the scene: src/scene/rocks.ts)
+      grass: { src: 'Grass_Common_Short', budget: 160 },
       // undergrowth along the walk and around the tavern (src/scene/undergrowth.ts)
       // bushes are hundreds of leaf cards: simplified (900 → 247) the cards fused into flat,
       // stretched sheets that read as grey film — kept whole, a few dozen copies
       bush: { src: 'Bush_Common', budget: 900 },
-      fern: { src: 'Fern_1', tris: { Leaves: 220 }, budget: 240 },
+      fern: { src: 'Fern_1', budget: 290 },
       tallgrass: { src: 'Grass_Wispy_Tall', tris: { Grass: 300 }, budget: 320 },
       mushroom: { src: 'Mushroom_Common', tris: { Mushrooms: 240 }, budget: 260 },
       // flowering bushes in the undergrowth and the tavern's window boxes (tavern.ts)
@@ -152,8 +146,38 @@ function keepLargestPiece(prim) {
   prim.getIndices().setArray(n > 65535 ? new Uint32Array(out) : new Uint16Array(out));
 }
 
+// Everything is placed by the kit's bounds (hard rules 1–3): a refined model must fill the same box.
+const BOX_TOLERANCE = .02;   // m: a rounded corner may draw in by about its bevel's width
+const sceneBounds = doc => getBounds(doc.getRoot().getDefaultScene() ?? doc.getRoot().listScenes()[0]);
+function sameBox(src, a, b) {
+  const off = Math.max(...[0, 1, 2].flatMap(k => [Math.abs(a.min[k] - b.min[k]), Math.abs(a.max[k] - b.max[k])]));
+  if (off > BOX_TOLERANCE) throw new Error(`${src}: refined geometry is ${off.toFixed(3)} m off the kit's bounds`);
+}
+
+// The kit's model with its geometry replaced by the refined one, if there is one.
+async function readModel(dir, src) {
+  const kit = await io.read(join(ROOT, dir, `${src}.gltf`)), file = join(REFINED, `${src}.glb`);
+  if (!existsSync(file)) return kit;
+  const doc = await io.read(file);
+  sameBox(src, sceneBounds(kit), sceneBounds(doc));
+  const own = new Set(doc.getRoot().listMaterials());
+  const bare = [doc.getRoot().listScenes()[0], ...doc.getRoot().listNodes()];
+  mergeDocuments(doc, kit);
+  const byName = new Map(doc.getRoot().listMaterials().filter(m => !own.has(m)).map(m => [m.getName(), m]));
+  for (const node of bare.slice(1)) for (const prim of node.getMesh?.()?.listPrimitives() ?? []) {
+    const name = prim.getMaterial()?.getName(), m = byName.get(name);
+    if (!m) throw new Error(`${src}: the refined model's material ${name} is not in the kit`);
+    prim.setMaterial(m);
+  }
+  for (const s of doc.getRoot().listScenes()) if (s !== bare[0]) s.dispose();
+  for (const n of doc.getRoot().listNodes()) if (!bare.includes(n)) n.dispose();
+  doc.getRoot().setDefaultScene(bare[0]);
+  await doc.transform(prune());
+  return doc;
+}
+
 async function loadItem(dir, key, item) {
-  const doc = await io.read(join(ROOT, dir, `${item.src}.gltf`));
+  const doc = await readModel(dir, item.src);
   await doc.transform(weld());
   if (item.trunkOnly) for (const mesh of doc.getRoot().listMeshes())
     for (const prim of mesh.listPrimitives()) if (prim.getMaterial()?.getName() === item.trunkOnly) keepLargestPiece(prim);
@@ -181,7 +205,7 @@ async function buildKit(name, kit, v) {
   const main = target.createScene(name);
   target.getRoot().setDefaultScene(main);
   for (const [key, item] of Object.entries(kit.items)) {
-    const src = await loadItem(item.dir ?? kit.dir, key, item);
+    const src = await loadItem(kit.dir, key, item);
     mergeDocuments(target, src);
   }
   // collect every merged scene's roots into the main scene

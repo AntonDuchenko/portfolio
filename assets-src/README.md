@@ -6,8 +6,13 @@ Raw material the build is made from. Kept in the repo, never shipped: Vite only 
 - `kits/` — Quaternius CC0 packs (glTF exports only, see `.gitignore`):
   Stylized Nature, Medieval Village, Fantasy Props, Ultimate Animated Character Pack.
   Plus two rocks and the atlas from KayKit's Forest Nature Pack (CC0, Kay Lousberg,
-  kaylousberg.itch.io/kaykit-forest — free tier; `License.txt` beside them).
-  `npm run assets` (`scripts/assets/build.mjs`) packs them into `public/models/`.
+  kaylousberg.itch.io/kaykit-forest — free tier; `License.txt` beside them), not used any
+  more: the stones are made in the scene (`src/scene/rocks.ts`).
+  `npm run assets` (`scripts/assets/build.mjs`) packs them into `public/models/`; the Character pack gives
+  the innkeeper on the page and the people in the hall (`scripts/assets/patrons.mjs`).
+- `refined/` — geometry of the building's and furniture's models with the edges rounded, made
+  from `kits/` by `scripts/assets/bevel.py` (Blender, headless; the command is in the file).
+  The build takes the shape from here and the materials from the kit; it needs no Blender.
 - `audio/` — the original CC recordings from freesound.org (`<id>__<author>__<name>`).
   Edited and denoised copies live in `public/audio/`. The 144 MB forest field recording
   (`410357__felixblume__*`) is not committed; its processed loop is `public/audio/forest.mp3`.

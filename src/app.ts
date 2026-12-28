@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { Color } from 'three';
+import { Color, type Group } from 'three';
 import { track, trackChapters } from './analytics';
 import { listener, setOnSite } from './audio/engine';
 import {
@@ -13,12 +13,14 @@ import { crossfade, layoutPane, maskDoor, posterCoversScreen } from './portal/po
 import { loadKits } from './scene/assets';
 import { buildForest, updateForest, updateMists } from './scene/forest';
 import { buildGround } from './scene/ground';
+import { buildTurf, updateTurf } from './scene/turf';
 import { buildUndergrowth } from './scene/undergrowth';
 import { buildFireflies, updateFireflies } from './scene/fireflies';
 import { buildLeaves, updateLeaves } from './scene/leaves';
 import { buildXmas, updateXmas } from './scene/xmas';
 import { buildHarvest } from './scene/harvest';
 import { buildShadows } from './scene/shadows';
+import { buildShadowMaps } from './scene/shadowMaps';
 import { buildFrost } from './scene/frost';
 import { buildWayLights, clearOf, wayLightSpots } from './scene/waylights';
 import { buildBrook, updateBrook } from './scene/brook';
@@ -31,7 +33,7 @@ import { gradeBuildingKits, nightGrade } from './scene/grade';
 import { mergeStatic } from './scene/merge';
 import { batchSprites, updateSpriteBatches } from './scene/spriteBatch';
 import { buildFacade, leaves, setDoor, sign, swingSign, updateSmoke } from './scene/tavern';
-import { buildHall } from './scene/hall';
+import { buildHall, revealHall } from './scene/hall';
 import { updateHearth } from './scene/hearth';
 import { buildTerrain, surfaceY } from './scene/terrain';
 import { resetRun, state } from './state';
@@ -105,6 +107,7 @@ const phases: TimelineHooks = {
 
 /* ── loop ────────────────────────────────────────────────────────── */
 const fogC = new Color();
+let room: Group | null = null;                        // what stands in the hall (hall.ts `inside`)
 let last = 0;
 
 /* FPS guard. Measures real frame time (before the dt clamp) in 2 s windows after a
@@ -152,7 +155,7 @@ function frame() {
   fog.density = cfg.fog * (1 - inside) + .005 * inside;
   fogC.copy(FOG_OUT).lerp(FOG_IN, inside);
   fog.color.copy(fogC); renderer.setClearColor(fogC, 1);
-  // all the way out inside: the moon has no shadows, it lit the hall through the roof like daylight
+  // all the way out inside: its cold fill has no shadows, it lit the hall through the roof like daylight
   setMoon(1 - inside);
 
   if (stepDue()) sfxStep();
@@ -184,6 +187,8 @@ function frame() {
   swingSign(t);
   updateHearth(t, state.doorAngle > 0);
   updateForest(camZ);
+  updateTurf(camZ);
+  if (room) revealHall(room, state.doorAngle);
 
   // the last ~second of the flight is all parchment: skip the 3D frame, it cannot show,
   // and the GPU is needed for the page fading in on top
@@ -200,7 +205,7 @@ addEventListener('resize', () => {
 
 // A failure here surfaces on the enter button through the unhandledrejection handler in
 // index.html (hard rule 8), so the chain is deliberately left without a catch.
-void Promise.all([loadKits(), loadAudio()]).then(([, bufs]) => {
+void Promise.all([loadKits(), loadAudio()]).then(async ([, bufs]) => {
   gradeBuildingKits();                                // the building's night colours, before anything is built
   // timeline inversion: the narration's length sets the walk's length
   const walkTime = buildSchedule(LINES.map((_, i) => bufs?.[voiceName(i)]?.duration ?? null));
@@ -211,6 +216,7 @@ void Promise.all([loadKits(), loadAudio()]).then(([, bufs]) => {
   const lamps = wayLightSpots(state.startZ), byLamps = clearOf(lamps), clear = (x: number, z: number) => byLamps(x, z) && dry(x, z, .3);
   buildGround(state.startZ, clear);
   buildUndergrowth(state.startZ, clear);
+  buildTurf(state.startZ, (x, z) => dry(x, z, .1));
   buildFireflies(state.startZ);
   buildLeaves();
   const front = buildFacade();
@@ -219,19 +225,22 @@ void Promise.all([loadKits(), loadAudio()]).then(([, bufs]) => {
   buildWayLights(front, lamps);
   buildBrook(front);                                  // the brook across the walk, its bridge and banks
   buildXmas(front);                                   // the holiday's dressing, outside and in
-  buildHarvest(front, hall.tav);
+  buildHarvest(front, hall.inside);
   buildFrost(front, state.startZ);                    // winter: icicles, snow banks
   buildShadows();                                     // every contact shadow added above, one draw call
   // static batching: one draw call per material for the building and its props
-  const mf = mergeStatic(front, [...leaves.map(l => l.pivot), sign]), mh = mergeStatic(hall.tav);
+  const mf = mergeStatic(front, [...leaves.map(l => l.pivot), sign]), mh = mergeStatic(hall.tav), mi = mergeStatic(hall.inside);
   mergeStatic(sign);                                  // the swinging sign batched on its own pivot
-  console.info(`merged meshes: facade ${mf.before} → ${mf.after}, hall ${mh.before} → ${mh.after}`);
+  console.info(`merged meshes: facade ${mf.before} → ${mf.after}, hall ${mh.before} → ${mh.after}, inside ${mi.before} → ${mi.after}`);
   batchSprites(scene);                                // glow sprites: one draw call per kind
   // dev hook for the numeric checks (hard rules 1–4), stripped from production builds
   if (import.meta.env.DEV) Object.assign(window, { __tavern: { THREE, scene, camera, renderer, state, setDoor, C, listener, surfaceY } });
-  // draw the first frame right away — it shows through the entry gate
   camera.position.set(0, EYE, state.startZ); camera.updateMatrixWorld();
+  buildShadowMaps(state.startZ, hall.inside);         // the moon's and the lamps' shadows, drawn once
+  await renderer.compileAsync(scene, camera);         // all shaders side by side: one after another, the first frame took seconds
+  // draw the first frame right away — it shows through the entry gate
   renderer.render(scene, camera);
+  room = hall.inside; room.visible = false;           // drawn once above, so nothing is left to upload when the door opens
   return bufs;
 }).then(bufs => {
   el.enter.disabled = false;

@@ -25,16 +25,25 @@ export const MANTEL = {
   front: HEARTH_FACE + .28, top: FLOOR_Y + HEARTH_OPEN.h + .35, len: HEARTH_W + .3, z: D(HEARTH_D), breast: HEARTH_FACE
 };
 
-/** Returns the hall group; its floor top is at FLOOR_Y, flush with the sill. */
+/** what stands in the hall shows from the moment the door opens */
+export function revealHall(inside: Group, doorAngle: number) {
+  inside.visible = doorAngle > 0;
+}
+
+/** Returns the hall: `tav`, its shell (seen from outside too), and `inside`, everything in the
+ *  room, which the frame loop shows from the moment the door opens — behind the closed front
+ *  it cost the whole walk its triangles for nothing. No light may go into `inside`: hiding one
+ *  changes the lights' count, and every material would be compiled again as the door opens.
+ *  The floor's top is at FLOOR_Y, flush with the sill. */
 export function buildHall() {
-  const tav = new Group(); scene.add(tav);
+  const tav = new Group(), inside = new Group(); scene.add(tav, inside);
   shell(tav);
-  timberFrame(tav);
-  hearth(tav);
-  bar(tav);
-  tables(tav);
-  chandeliers(tav);
-  return { tav, beamBottom: BEAM_BOTTOM };
+  timberFrame(inside);
+  hearth(inside);
+  bar(inside);
+  tables(inside);
+  chandeliers(inside);
+  return { tav, inside, beamBottom: BEAM_BOTTOM };
 }
 
 function shell(tav: Group) {
@@ -109,10 +118,10 @@ function hearth(tav: Group) {
   // light 10 cm in front of the opening: lights the recess and the room, the stone
   // front faces only get grazing light (a lit face this close blew out to white)
   const fire = new RescaledPointLight(0xff8a3c, 18, 2);
-  fire.position.set(face + .1, .7, hz); tav.add(fire);
+  fire.position.set(face + .1, .7, hz); scene.add(fire);
   const flame = sprite(fireTex, .42, .9);             // a glow behind the flames (hearth.ts), not the fire itself
   flame.position.set(face - .22, .45, hz); tav.add(flame);
-  fires.push({ light: fire, sp: flame, phase: rand(0, 10), power: 2.4 });
+  fires.push({ light: fire, sp: flame, phase: rand(0, 10), power: 2.4, shadow: true });
   buildHearthFire({ x: face - .24, y: FLOOR_Y, z: hz }, { back: back + .5, face, w: open.w, h: open.h });   // hearth.ts
 
   // timber mantel shelf over the opening, wider than the breast, back 2 cm into the

@@ -8,6 +8,7 @@ import {
 import { doorSpill } from './terrain';
 import { evergreenBox } from './evergreen';
 import { addPane, windowGlass } from './windows';
+import { castsNone } from './shadowMaps';
 import { addShadow } from './shadows';
 import { jitter, rand } from '../random';
 import { kitMaterial, model } from './assets';
@@ -131,13 +132,13 @@ export function lightUp(o: Object3D) {
 
 /** street lantern / post lantern: Lantern_Wall with its light and flame at the head */
 export function lantern(parent: Object3D, x: number, y: number, z: number, ry: number,
-  light: { color: number; range: number; power: number; outside?: boolean }, worldOffset = { x: 0, y: 0, z: 0 }) {
+  light: { color: number; range: number; power: number; outside?: boolean; shadow?: boolean }, worldOffset = { x: 0, y: 0, z: 0 }) {
   lightUp(prop('Lantern_Wall', x, y, z, ry, parent));
   const hx = x + Math.sin(ry) * LANTERN_HEAD.z, hz = z + Math.cos(ry) * LANTERN_HEAD.z, hy = y + LANTERN_HEAD.y;
   const l = new RescaledPointLight(light.color, light.range);
   l.position.set(hx + worldOffset.x, hy + worldOffset.y, hz + worldOffset.z); scene.add(l);
   const sp = sprite(fireTex, .45, .85); sp.position.set(hx, hy, hz); parent.add(sp);
-  fires.push({ light: l, sp, phase: rand(0, 10), power: light.power, outside: light.outside });
+  fires.push({ light: l, sp, phase: rand(0, 10), power: light.power, outside: light.outside, shadow: light.shadow });
 }
 
 // the window boxes' plants: the kit's day colours, dimmed to sit with the graded facade
@@ -226,7 +227,7 @@ export function buildFacade() {
 
   // street lanterns on the door posts: back plate 5 cm inside the post face (hard rule 3)
   for (const s of [-1, 1])
-    lantern(front, s * 1, 1.55, .07, 0, { color: 0xffa348, range: 14, power: 1.5, outside: true }, { x: 0, y: 0, z: GATE_Z });
+    lantern(front, s * 1, 1.55, .07, 0, { color: 0xffa348, range: 14, power: 1.5, outside: true, shadow: true }, { x: 0, y: 0, z: GATE_Z });
 
   // the board over the door, between the lanterns: its back 1 cm into the lintel's face,
   // bottom 7 cm above the opening (it never covers the doorway, see the poster mask)
@@ -298,7 +299,7 @@ export function buildFacade() {
     const p = new Group(); p.position.set(s * half, FLOOR_Y - .04 * leafH, DOOR_HINGE_Z); front.add(p);
     const leaf = model('village', 'Door_8_Flat');
     leaf.scale.set(-s * half / 1.07, leafH, 1);
-    p.add(leaf);
+    p.add(leaf); leaf.traverse(castsNone);         // it opens: shut, its own shadow lay on it as it turned
     leaves.push({ pivot: p, dir: s });
   }
 

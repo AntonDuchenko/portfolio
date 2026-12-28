@@ -22,8 +22,8 @@ function detect(): Tier {
 const tier: Tier = detect();
 
 export const Q = tier === 'low'
-  ? { tier, pixelRatio: 1, antialias: false, forest: .5, mist: 7, models: 'models/low/' }
-  : { tier, pixelRatio: 2, antialias: true, forest: 1, mist: 14, models: 'models/' };
+  ? { tier, pixelRatio: 1, antialias: false, forest: .5, mist: 7, models: 'models/low/', moonMap: [1024, 2048] as const, lampShadows: false }
+  : { tier, pixelRatio: 2, antialias: true, forest: 1, mist: 14, models: 'models/', moonMap: [2048, 4096] as const, lampShadows: true };
 
 /** WebGL2 is required (three ≥ 0.163); without it the scene is skipped. */
 export function webglAvailable() {

@@ -32,6 +32,8 @@ export interface Look {
   /** things falling around the walk at the high tier (low: half): leaves or snow */
   falling?: number;
   fall?: 'leaves' | 'snow';
+  /** the short grass covering the ground (scene/turf.ts), linear; none under snow */
+  turf?: RGB;
   /** snow on the ground and on whatever faces up, 0…1 */
   snow?: number;
   /** undergrowth left out (by model key: fern, mushroom, tallgrass, bush, flowers) */
@@ -87,10 +89,10 @@ export const SEASON_DATA: Record<Season, ThemeData> = {
       brook: 'ice',
       falling: 260,
       fall: 'snow',
-      bush: [.035, .045, .04],                      // the few leaves left: dark, under snow
+      bush: [.05, .062, .056],                      // the few leaves left: dark, under snow
       // dead grass, bleached: the summer green under the night tint stood out of the snow
       // as black spikes
-      recolor: { Grass: [.14, .115, .08] },
+      recolor: { Grass: [.25, .21, .155] },
       boxes: {},                                    // fir sprigs where the flowers were
       smoke: 1.7,                                   // every hearth is lit
       fog: [.042, .05, .072]                        // colder, a touch lighter: snow light
@@ -111,8 +113,9 @@ export const SEASON_DATA: Record<Season, ThemeData> = {
       bush: [.075, .04, .018],                      // rust
       bloomLeaves: 0x3a2a1c,
       // bracken ferns, straw grass, chrysanthemums for the summer's violet flowers
-      recolor: { Leaves: [.2, .085, .028], Grass: [.12, .09, .04], Flowers: [.42, .16, .035] },
+      recolor: { Leaves: [.2, .085, .028], Grass: [.17, .13, .06], Flowers: [.42, .16, .035] },
       litter: .8,
+      turf: [.075, .058, .026],                     // straw
       falling: 140,
       leaves: AUTUMN_LEAVES,
       harvest: true

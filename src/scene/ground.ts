@@ -2,8 +2,9 @@ import { Object3D } from 'three';
 import { GATE_Z } from '../config';
 import { Q } from '../quality';
 import { rand, random, side } from '../random';
-import { bounds, instanced, parts } from './assets';
+import { bounds, instanced, type Part, parts } from './assets';
 import { night } from './forest';
+import { stoneParts } from './rocks';
 import { addShadow } from './shadows';
 import { scene } from './stage';
 import { pathX, surfaceY } from './terrain';
@@ -11,7 +12,7 @@ import { pathX, surfaceY } from './terrain';
 /* The path's edges dressed: pebbles, rocks and short grass, following the path's meander
    (pathX). The path itself — a dark rutted track — is painted on the terrain (terrain.ts);
    the Nature kit's pale stepping stones on it read as a cartoon pavement and are gone. The
-   rocks are KayKit's faceted boulders, made to sit half sunk into the ground. Static — the
+   rocks sit half sunk into the ground (rocks.ts makes them). Static — the
    walk only looks ahead, so it is laid from just behind the start to the tavern. Four draw
    calls (one per model). Everything sinks 2 cm into the ground (hard rule 1). */
 
@@ -22,8 +23,8 @@ interface Item { x: number; z: number; s: number; sy?: number }
 
 /** `buried`: the model's origin goes to the ground (its lower part is meant to be under it),
  *  otherwise its lowest point does */
-function lay(name: string, items: Item[], buried = false) {
-  const ps = parts('forest', name), b = bounds(ps);
+function lay(ps: Part[], items: Item[], buried = false) {
+  const b = bounds(ps);
   ps.forEach(p => night(p.material));
   const meshes = instanced(ps, items.length), o = new Object3D();
   items.forEach((it, i) => {
@@ -52,8 +53,8 @@ export function buildGround(startZ: number, clear: (x: number, z: number) => boo
     grass.push({ x, z, s: rand(.35, .6), sy: rand(.2, .45) });
   }
   const free = (it: Item) => clear(it.x, it.z);
-  lay('pebble', pebbles.filter(free)); lay('edge_rock', rocks.filter(free), true);
-  lay('edge_slab', slabs.filter(free), true); lay('grass', grass.filter(free));
+  lay(stoneParts('pebble'), pebbles.filter(free)); lay(stoneParts('edge_rock'), rocks.filter(free), true);
+  lay(stoneParts('edge_slab'), slabs.filter(free), true); lay(parts('forest', 'grass'), grass.filter(free));
   // the boulders' contact shadows (shadows.ts): about their half-sunk width
-  for (const it of [...rocks, ...slabs].filter(free)) addShadow({ x: it.x, z: it.z, rx: .62 * it.s, k: .7 });
+  for (const it of [...rocks, ...slabs].filter(free)) addShadow({ x: it.x, z: it.z, rx: .58 * it.s, k: .5 });
 }

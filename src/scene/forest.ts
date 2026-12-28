@@ -10,7 +10,9 @@ import { scene } from './stage';
 import { pathX, surfaceY } from './terrain';
 import { brookZ, dry, waterEdge } from './brookShape';
 import { look } from '../theme/themes';
-import { foliage, LIT_FROM_ABOVE, repainted, tinted as tintedLeaves } from './foliage';
+import { foliage, LIT_FROM_ABOVE, litFromAbove, matte, MOONLIT_GREENS, repainted, tinted as tintedLeaves } from './foliage';
+import { stoneParts } from './rocks';
+import { rebakeMoon } from './shadowMaps';
 import { addShadow, moveShadow } from './shadows';
 import { snowy } from './snow';
 import { windy } from './wind';
@@ -42,12 +44,14 @@ function write(f: Field, i: number) {
 // The Nature kit is painted for daylight; the prototype's forest was near-black
 // (bark 0x1d1f26). Multiply the kit colours down into a cold night tone.
 const NIGHT_TINT: Record<string, number> = {
-  Leaves_Pine: 0x4f6166, Bark_NormalTree: 0x5d5a66, Bark_DeadTree: 0x6e6e78, Rocks: 0x565c66,
-  PathRocks: 0x6c6a70, Grass: 0x3f4d4a, Leaves: 0x4a5c58, Mushrooms: 0x50555e,
-  forest: 0x4c4e52            // KayKit's one atlas material (the path-edge rocks)
+  Leaves_Pine: 0x879c9e, Bark_NormalTree: 0x5d5a66, Bark_DeadTree: 0x6e6e78,
+  Grass: 0x5d6b66, Leaves: 0x64787a, Mushrooms: 0x50555e
 };
 // the kit's plants that sway (wind.ts): the model's height and the tip's swing, m
 const SWAY: Record<string, [number, number]> = { Leaves_Pine: [7, .07], Grass: [.8, .07], Leaves: [.8, .05] };
+// how far leaves are lit as if they faced up (foliage.ts): by their own normals the ones
+// turned from the moon were black — grass read as spikes, boughs as paper cut-outs
+const SOFT: Record<string, number> = { Leaves_Pine: .5, Grass: .85, Leaves: .75 };
 const tinted = new Set<Material>();
 export function night(m: Material) {
   const tint = NIGHT_TINT[m.name], recolor = look.recolor?.[m.name];   // the theme's (src/theme/themes.ts)
@@ -59,17 +63,30 @@ export function night(m: Material) {
   if (recolor) {
     m.customProgramCacheKey = () => `recolor${recolor.join()}`;
     m.onBeforeCompile = sh => {
-      sh.fragmentShader = sh.fragmentShader
+      sh.fragmentShader = matte(sh.fragmentShader)
         .replace('#include <map_fragment>', '#include <map_fragment>\n' + repainted(...recolor))
         .replace('#include <normal_fragment_maps>', LIT_FROM_ABOVE);
     };
-  } else if (tint !== undefined) m.color.multiply(new Color(tint));
+  } else if (tint !== undefined) {
+    m.color.multiply(new Color(tint));
+    // the season's own green: softer than the bushes — needles keep some of their tiers' shape
+    const up = SOFT[m.name];
+    if (up !== undefined) {
+      m.customProgramCacheKey = () => `soft${up}`;
+      m.onBeforeCompile = sh => {
+        sh.fragmentShader = matte(sh.fragmentShader)
+          .replace('#include <map_fragment>', '#include <map_fragment>\n' + MOONLIT_GREENS)
+          .replace('#include <normal_fragment_maps>', litFromAbove(up));
+      };
+    }
+  }
+  if (SOFT[m.name] !== undefined) m.userData.shade = .7;
+  if (m.alphaTest > 0) m.alphaToCoverage = Q.antialias;   // cut-out edges smoothed by MSAA, not stepped
   const season = look.tint?.[m.name];
   if (season !== undefined) m.color.multiply(new Color(...season));
   snowy(m);
   const sway = SWAY[m.name];
   if (sway) windy(m, ...sway);
-  if (m.name === 'forest') m.roughness = 1;          // KayKit's atlas is semi-gloss (0.6): wet-looking rocks
 }
 
 let startZ = 0;
@@ -86,7 +103,7 @@ function ashore(p: Placement): Placement {
  *  around the tavern) in the same draw call. */
 function field(name: string, count: number, place: (z: number, size: Size) => Placement,
   fixed: (size: Size) => Placement[] = () => [], shade?: Shade) {
-  const ps = parts('forest', name), b = bounds(ps);
+  const ps = name === 'rock' ? stoneParts(name) : parts('forest', name), b = bounds(ps);
   ps.forEach(p => night(p.material));
   // horizontal reach from the trunk and height of the unscaled model
   const size = { reach: Math.max(-b.min.x, b.max.x, -b.min.z, b.max.z), height: b.max.y };
@@ -145,14 +162,14 @@ export function buildForest(start: number) {
     // by the yard, right-hand crowns stay beyond the side wing and the cart in front of it
     if (x > 0 && z - r < GATE_Z + 6) x = Math.max(x, WING.x1 + 2.5 + r);
     return { x, z, y: surfaceY(x, z), h: s, w: s, ry: rand(0, 6.28), rz: rand(-.05, .05) };
-  }, m => grove(n(45), m, 7, 15), { r: .45, k: .5 });        // under the crown: the sky is half hidden
+  }, m => grove(n(45), m, 7, 15), { r: .45, k: .35 });       // under the crown: the sky is half hidden
   // bare snags: branches only from ~2/3 of their height, so near the path all one saw was a
   // thick bare trunk cut by the frame — a broken pole (review). A few, 10–24 m off the
   // camera line, where the whole dead silhouette shows in the mist.
   field('snag', n(30), (z, m) => {
     const x = side() * rand(10, 24), s = rand(6, 12) / m.height;
     return { x, z, y: surfaceY(x, z) - .1, h: s, w: s, ry: rand(0, 6.28), rz: rand(-.07, .07) };
-  }, m => grove(n(20), m, 7, 13, .1), { r: .3, k: .45 });
+  }, m => grove(n(20), m, 7, 13, .1), { r: .3, k: .35 });
   // broadleaf trees, where the season colours them (autumn): among the pines, each crown
   // in one of the season's leaf colours. Laid only then — the other seasons' layout (the
   // random sequence) stays as it is.
@@ -174,7 +191,7 @@ export function buildForest(start: number) {
   field('rock', n(170), (z, m) => {
     const x = pathX(z) + side() * rand(1.4, 7), w = rand(.15, .5), s = w / m.reach;   // off the trodden track
     return { x, z, y: surfaceY(x, z) - w * .4, h: s * rand(.6, 1), w: s, rx: rand(-.3, .3), ry: rand(0, 6.28), rz: rand(-.3, .3) };
-  }, () => [], { r: 1.3, k: .7 });
+  }, () => [], { r: .95, k: .5 });
 
   for (let i = 0; i < Q.mist; i++) {
     const sp = sprite(mistTex, rand(14, 26), rand(.1, .22));
@@ -207,6 +224,8 @@ export function updateForest(camZ: number) {
         if (nz > GATE_Z + 4) { f.data[i] = f.place(nz); write(f, i); dirty = true; }
       }
     }
-    if (dirty) for (const m of f.meshes) m.instanceMatrix.needsUpdate = true;
+    if (!dirty) continue;
+    for (const m of f.meshes) m.instanceMatrix.needsUpdate = true;
+    rebakeMoon();
   }
 }

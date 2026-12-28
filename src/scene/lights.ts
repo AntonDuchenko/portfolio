@@ -36,7 +36,12 @@ export class RescaledPointLight extends PointLight {
 }
 
 /* ── global lights ───────────────────────────────────────────────── */
-const moon = new DirectionalLight(legacyColor(0x8aa4e0), 1.5 * LEGACY); moon.position.set(-6, 14, 5);
+// The moon lights from the side it hangs on in the sky (ahead-right, sky.ts), only higher and
+// further round: straight from the disc, 19° up, every tree would shade the whole path. It
+// casts the scene's long shadows (shadowMaps.ts). It used to shine from behind the visitor,
+// which lit everything flat; what is left of that is a dim fill from the same side.
+export const moon = new DirectionalLight(legacyColor(0x8aa4e0), 1.5 * LEGACY); moon.position.set(8, 11, -7);
+const fill = new DirectionalLight(legacyColor(0x8aa4e0), 0); fill.position.set(-6, 9, 9);
 const sky = new HemisphereLight(legacyColor(0x33477a), legacyColor(0x0b0d10), .55 * LEGACY);
 const ambient = new AmbientLight(legacyColor(0x18233d), .5 * LEGACY);
 export const warmAmb = new AmbientLight(legacyColor(0x4a2e18), 0);          // inside the tavern
@@ -46,7 +51,7 @@ export const flame = sprite(fireTex, .78, .8, false);
 flame.material.color.setRGB(1, .55, .22);          // fire-orange: untinted, its core burned to white
 
 export function addGlobalLights() {
-  scene.add(moon, sky, ambient, warmAmb, torch, flame);
+  scene.add(moon, fill, sky, ambient, warmAmb, torch, flame);
 }
 
 /** The torch in the visitor's hand: carried at camera-space (−0.34, +0.34, −1.15) with a
@@ -74,8 +79,9 @@ export function updateTorch(t: number, inside: number) {
 /** moon slider and the `inside` fade both go through here; the cold night fill goes with
  *  the moon (inside it greyed the lantern-lit hall) */
 export function setMoon(k: number) {
-  moon.intensity = cfg.moon * k * LEGACY;
-  sky.intensity = .37 * cfg.moon * k * LEGACY;
+  moon.intensity = 1.2 * cfg.moon * k * LEGACY;
+  fill.intensity = .3 * cfg.moon * k * LEGACY;
+  sky.intensity = .45 * cfg.moon * k * LEGACY;
   ambient.intensity = .5 * k * LEGACY;
 }
 
@@ -86,6 +92,8 @@ export interface Fire {
   phase: number;
   power?: number;
   outside?: boolean;
+  /** its light casts shadows (shadowMaps.ts) */
+  shadow?: boolean;
 }
 export const fires: Fire[] = [];
 

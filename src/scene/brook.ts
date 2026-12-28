@@ -8,6 +8,8 @@ import { BRIDGE, BROOK, brookZ, deckSlope, deckY, waterEdge } from './brookShape
 import { hash } from './evergreen';
 import { night } from './forest';
 import { kitBox } from './kitbox';
+import { stoneParts } from './rocks';
+import { castsNone } from './shadowMaps';
 import { addShadow } from './shadows';
 import { MOON_DIR } from './sky';
 import { SNOW } from './snow';
@@ -88,7 +90,7 @@ float wet = water * (1. - leaf);
 // the ripples' slope, by differences: the surface's normal in the world
 float e2 = .04;
 vec2 grad = vec2(ripple(q + vec2(e2, 0.)) - ripple(q - vec2(e2, 0.)), ripple(q + vec2(0., e2)) - ripple(q - vec2(0., e2))) / (2. * e2);
-vec3 nW = normalize(vec3(-grad.x * .2, 1., -grad.y * .2 / 1.6));`;
+vec3 nW = normalize(vec3(-grad.x * .12, 1., -grad.y * .12 / 1.6));`;
 
 const NORMAL = /* glsl */`
 normal = normalize(mix(normal, normalize((viewMatrix * vec4(nW, 0.)).xyz), wet));`;
@@ -144,7 +146,7 @@ function water() {
   };
   const mesh = new Mesh(g, m);
   mesh.frustumCulled = false;                        // 170 m long: its bounds always hold the camera's view
-  scene.add(mesh);
+  scene.add(castsNone(mesh));
 }
 
 /** The humpback footbridge on the path (x 0), in facade coordinates: planks laid along a
@@ -194,14 +196,13 @@ function banks() {
     const { z, y } = at(x, side, (hash(i + 52) - .3) * .5), o = new Object3D(), s = .25 + .3 * hash(i + 53);
     o.position.set(x, y - s * .25, z); o.rotation.set((hash(i + 54) - .5) * .5, hash(i + 55) * 6.28, (hash(i + 56) - .5) * .5);
     o.scale.setScalar(s); stones.push(o);
-    addShadow({ x, z, rx: s * .62, k: .6 });
+    addShadow({ x, z, rx: s * .58, k: .45 });
   }
   for (const [x, dz, s] of [[5.2, -.3, .32], [8.8, .25, .38], [-6.4, .1, .3], [-11, -.35, .36]]) {   // in the stream
     const o = new Object3D(), z = brookZ(x) + dz;
     o.position.set(x, BROOK.water - s * .45, z); o.rotation.set(.2, x, -.15); o.scale.setScalar(s); stones.push(o);
   }
-  for (const [name, list] of [['tallgrass', reeds], ['edge_rock', stones]] as const) {
-    const ps = parts('forest', name);
+  for (const [ps, list] of [[parts('forest', 'tallgrass'), reeds], [stoneParts('edge_rock'), stones]] as const) {
     ps.forEach(p => night(p.material));
     for (const m of instanced(ps, list.length)) {
       list.forEach((o, i) => { o.updateMatrix(); m.setMatrixAt(i, o.matrix); });

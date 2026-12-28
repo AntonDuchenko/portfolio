@@ -1,4 +1,4 @@
-import { BoxGeometry, type Material, Mesh, type MeshStandardMaterial } from 'three';
+import { BoxGeometry, type Material, Mesh, type MeshStandardMaterial, Vector3 } from 'three';
 import { kitMaterial } from './assets';
 
 /* Boxes for the few pieces the kits don't have (door lintel filler, sill, notice post,
@@ -20,10 +20,35 @@ function surfaceMaterial(s: Surface) {
   return cache.get(key)! as MeshStandardMaterial;
 }
 
+/* Timber is worn round at its edges, like the kit's own beams (scripts/assets/bevel.py): a
+   bare box has knife edges that catch no light. Each side is a 3 × 3 grid whose outer ring
+   bends over the edge. Stone and plaster keep square ones: their boxes meet flush, and a
+   rounded edge would open a groove at every joint. */
+const ROUND = .014, THIN = .22;                       // m; at most this share of the thinnest side
+function roundedBox(size: readonly number[], r: number) {
+  const g = new BoxGeometry(size[0], size[1], size[2], 3, 3, 3), pos = g.attributes.position;
+  const faces = g.attributes.normal.clone(), p = new Vector3(), n = new Vector3();
+  for (let i = 0; i < pos.count; i++) {
+    for (let k = 0; k < 3; k++) {
+      const half = size[k] / 2, v = pos.getComponent(i, k), inner = Math.sign(v) * (half - r);
+      // the grid's inner lines move out to where the bend starts
+      p.setComponent(k, inner); n.setComponent(k, Math.abs(v) > half - 1e-5 ? Math.sign(v) : 0);
+    }
+    n.normalize(); p.addScaledVector(n, r);
+    pos.setXYZ(i, p.x, p.y, p.z); g.attributes.normal.setXYZ(i, n.x, n.y, n.z);
+  }
+  return { g, faces };
+}
+function squareBox(size: readonly number[]) {
+  const g = new BoxGeometry(size[0], size[1], size[2]);
+  return { g, faces: g.attributes.normal };
+}
+
 export function kitBox(w: number, h: number, d: number, s: Surface, x: number, y: number, z: number) {
-  const g = new BoxGeometry(w, h, d);
-  const pos = g.attributes.position, uv = g.attributes.uv, nrm = g.attributes.normal;
   const size = [w, h, d], long = size.indexOf(Math.max(...size));
+  // `nrm`: the side each vertex belongs to (its lit normal turns over the edge)
+  const { g, faces: nrm } = s.mat === 'MI_WoodTrim' ? roundedBox(size, Math.min(ROUND, THIN * Math.min(...size))) : squareBox(size);
+  const pos = g.attributes.position, uv = g.attributes.uv;
   for (let i = 0; i < pos.count; i++) {
     const p = [pos.getX(i), pos.getY(i), pos.getZ(i)];
     const n = [Math.abs(nrm.getX(i)), Math.abs(nrm.getY(i)), Math.abs(nrm.getZ(i))];

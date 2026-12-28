@@ -4,6 +4,7 @@ import { GATE_Z, JETTY, TAV_END, TAV_H, TAV_HW, TAV_LEN, WING } from '../config'
 import { Q } from '../quality';
 import { look } from '../theme/themes';
 import { hash } from './evergreen';
+import { castsNone } from './shadowMaps';
 import { SNOW } from './snow';
 import { scene } from './stage';
 import { groundLit, pathX, surfaceY } from './terrain';
@@ -78,7 +79,7 @@ function banks(startZ: number) {
   const snow = new MeshStandardMaterial({ roughness: 1 });
   snow.color.copy(SNOW);
   groundLit(snow);
-  scene.add(new Mesh(mergeGeometries(gs), snow));
+  scene.add(castsNone(new Mesh(mergeGeometries(gs), snow)));
 }
 
 export function buildFrost(front: Group, startZ: number) {
