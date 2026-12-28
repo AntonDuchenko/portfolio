@@ -21,6 +21,19 @@ const toScreen = (x: number, y: number, z: number) => {
   return { x: (v3.x * .5 + .5) * innerWidth, y: (-v3.y * .5 + .5) * innerHeight };
 };
 
+/* The portrait is a line engraving, its lines 1/134 of its width apart. Shrunk to less than
+   ~3 px a line, the browser's downscaling turns them into stripes across the face (not in
+   every session: it depends on which size of the shared file was decoded first). So from afar
+   a small copy without lines stands in (scripts/portrait/engrave.mjs), and the engraving
+   comes in on the way, by the face's width in device pixels. */
+const LINES_FROM = 300, LINES_FULL = 480;
+function drawPortrait(sc: number) {
+  const w = el.portrait.offsetWidth * sc * devicePixelRatio;
+  const lines = easeInOut(Math.min(1, Math.max(0, (w - LINES_FROM) / (LINES_FULL - LINES_FROM))));
+  el.portrait.style.opacity = lines.toFixed(3);
+  el.portraitFar.style.opacity = (1 - lines).toFixed(3);
+}
+
 let paneCovers = false;
 /** True when the last layoutPane() left the parchment over the whole viewport — nothing
  *  of the 3D scene can show (valid only once the door mask is off). */
@@ -38,6 +51,7 @@ export function layoutPane() {
   paneCovers = cx - hw <= 0 && cx + hw >= innerWidth && cy - hh <= 0 && cy + hh >= innerHeight;
   el.pane.style.transform =
     `translate(${(cx - innerWidth / 2).toFixed(1)}px, ${(cy - innerHeight / 2).toFixed(1)}px) scale(${sc.toFixed(4)})`;
+  drawPortrait(sc);
   return sc;
 }
 
