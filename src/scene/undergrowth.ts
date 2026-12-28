@@ -16,7 +16,7 @@ import { look } from '../theme/themes';
    the start to the tavern; one draw call per model part (6) and one for the bushes' contact
    shadows. Bases sink into the ground (hard rule 1). */
 
-interface Item { x: number; z: number; s: number; sy?: number }
+export interface Item { x: number; z: number; s: number; sy?: number }
 
 /** `rooted`: the model's origin is its ground line and the parts below it are roots and
  *  stray low leaves meant to be buried — it stands on its origin, at the lowest ground
@@ -70,7 +70,7 @@ const flowerBush = (m: Material) => {
   return g;
 };
 
-/** `clear`: false where nothing may grow (winter's lantern posts) */
+/** `clear`: false where nothing may grow (winter's lantern posts). Returns the bushes. */
 export function buildUndergrowth(startZ: number, clear: (x: number, z: number) => boolean) {
   const z0 = startZ + 10, z1 = GATE_Z + 2, len = z0 - z1;
   const n = (per: number) => Math.round(len * per * Q.forest);
@@ -107,4 +107,5 @@ export function buildUndergrowth(startZ: number, clear: (x: number, z: number) =
   lay('fern', fern.filter(free));
   lay('tallgrass', tall.filter(p => clear(p.x, p.z)));
   lay('mushroom', shroom);
+  return bushes;
 }

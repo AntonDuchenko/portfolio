@@ -17,6 +17,7 @@ import { buildTurf, updateTurf } from './scene/turf';
 import { buildUndergrowth } from './scene/undergrowth';
 import { buildFireflies, updateFireflies } from './scene/fireflies';
 import { buildLeaves, updateLeaves } from './scene/leaves';
+import { buildWildlife, updateWildlife } from './scene/wildlife';
 import { buildXmas, updateXmas } from './scene/xmas';
 import { buildHarvest } from './scene/harvest';
 import { buildShadows } from './scene/shadows';
@@ -27,6 +28,7 @@ import { buildBrook, updateBrook } from './scene/brook';
 import { dry } from './scene/brookShape';
 import { addGlobalLights, LEGACY, setMoon, torch, updateFires, updateTorch, warmAmb } from './scene/lights';
 import { buildSky, updateSky } from './scene/sky';
+import { buildOwl, updateOwl } from './scene/owl';
 import { buildPatrons, loadPatrons, updatePatrons } from './scene/patrons';
 import { buildPost, noticeGlow } from './scene/post';
 import { fog, renderer, scene, time } from './scene/stage';
@@ -181,6 +183,7 @@ function frame() {
   updateSky(t, inside);
   updateFireflies(t, inside);
   updateLeaves(t, camZ, inside);
+  updateOwl(t, dt, camZ); updateWildlife(t, dt, camZ, inside);
   updateXmas(t, state.doorAngle > 0);
   updateMists(dt, t, camZ, inside);
   updateSmoke(dt);
@@ -217,7 +220,7 @@ void Promise.all([loadKits(), loadAudio(), loadPatrons()]).then(async ([, bufs])
   // what is strewn along the walk keeps clear of winter's lanterns and out of the brook
   const lamps = wayLightSpots(state.startZ), byLamps = clearOf(lamps), clear = (x: number, z: number) => byLamps(x, z) && dry(x, z, .3);
   buildGround(state.startZ, clear);
-  buildUndergrowth(state.startZ, clear);
+  const bushes = buildUndergrowth(state.startZ, clear);
   buildTurf(state.startZ, (x, z) => dry(x, z, .1));
   buildFireflies(state.startZ);
   buildLeaves();
@@ -229,6 +232,7 @@ void Promise.all([loadKits(), loadAudio(), loadPatrons()]).then(async ([, bufs])
   buildBrook(front);                                  // the brook across the walk, its bridge and banks
   buildXmas(front);                                   // the holiday's dressing, outside and in
   buildHarvest(front, hall.inside);
+  buildOwl(); buildWildlife(state.startZ, bushes);            // who else is out tonight
   buildFrost(front, state.startZ);                    // winter: icicles, snow banks
   buildShadows();                                     // every contact shadow added above, one draw call
   // static batching: one draw call per material for the building and its props

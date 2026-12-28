@@ -2,6 +2,7 @@ import { Object3D, PositionalAudio } from 'three';
 import { GATE_Z, MAX_ANGLE } from '../config';
 import { jitter } from '../random';
 import { torch } from '../scene/lights';
+import { owlCalls } from '../scene/owl';
 import { scene } from '../scene/stage';
 import { DOOR_POS, HEARTH_POS, SIGN_POS } from '../scene/tavern';
 import { state } from '../state';
@@ -212,7 +213,9 @@ export function updateAudio(dt: number, camZ: number) {
     nextOwl -= dt;
     if (nextOwl <= 0) {
       owlsLeft--; nextOwl = 13 + jitter() * 9;
-      oneShot(B[`owl${2 - owlsLeft}`], { gain: .32, pan: (jitter() * 2 - 1) * .7, lowpass: 2200 });
+      // the first is the one on the bridge (scene/owl.ts), ahead and a little to the left
+      const seen = owlsLeft === 2 && owlCalls(t);
+      oneShot(B[`owl${2 - owlsLeft}`], seen ? { gain: .42, pan: -.12, lowpass: 3600 } : { gain: .32, pan: (jitter() * 2 - 1) * .7, lowpass: 2200 });
     }
   }
 }
