@@ -117,7 +117,7 @@ random stream. Sound: a distant church peal (freesound 244517 by Cheeseheadburge
   them (which reshuffles winter's random layout, as the yard tree did). Christmas ties a bow
   on every post.
 - Christmas, models (`scene/evergreen.ts`): a fir sprig is two crossed cards of a branch
-  painted on a canvas, alpha-cut and lit from above; berries, bows and parcels are one
+  (the spruces' own bough, from their sheet), alpha-cut and lit from above; berries, bows and parcels are one
   vertex-coloured material — so a whole set of decorations merges into two draw calls.
   The wreath is four rings of sprigs (the torus read as a plastic ring), the garland a fir
   rope with a bow at each hanging point (the bare wire was a 1 px line), the yard tree's
@@ -216,7 +216,7 @@ Christmas 62 / 976k; GPU at 1080p on a desktop card 1.3 → 1.45 ms, low tier un
 jacaranda) were exported from a Blender file and tried in the scene behind a flag. Rocks and
 the chest sat well; the trees did not — a fir realized from its geometry nodes is ~12M
 triangles (1.6M with a seventh of its twigs, still a bare pole at night next to the kit's
-pines). The scene stays low-poly; the test is gone.
+pines). The test is gone; the answer came later: our own plants, below.
 
 **Living world** (every season; `docs/scene-spec.md`): an owl on the bridge, a hare (white in
 winter), eyes in the bushes, moths at the lanterns (none in winter), the keeper and four
@@ -224,6 +224,15 @@ guests in the hall. Walk at the bridge: summer 68 calls / 1.08M tris (low 626k),
 winter 63 / 1.0M, Christmas 69 / 1.02M; hall 59–67 calls / 930k. GPU at 1080p on a desktop card: walk
 1.0–1.5 ms (autumn up to 2.1), hall 1.5–1.8. The hare's fur adds ~170k tris (low ~75k) until it runs off, and no
 measurable time.
+
+**Our own forest** (every season; `docs/scene-spec.md`): spruces, broadleaf trees, snags, bushes,
+ferns, grass, mushrooms, ivy and stones modelled in Blender from code, the ground's litter and
+gravel, one model per plant at every distance. Winter: snow in heaps on the boughs, the banks along the track
+fade into it (a hard line before), window boxes and garlands of the same spruce. Autumn: crowns
+with an inside; the holiday's tree is a model of its own, young and full (`pine_yard`). At the
+start of the walk, with the bushes and ferns modelled leaf by leaf: summer 72 calls / 3.8M tris (low
+72 / 810k), autumn 78 / 4.0M (low 840k), Christmas 73 / 3.3M. GPU at 1080p on a desktop card:
+walk 1.5–2.6 ms (autumn up to 3.3), hall 1.5; low tier 0.6–0.9. `forest.glb` 3.0 MB (low 0.8 MB).
 
 ## Per theme (scene first)
 

@@ -46,30 +46,65 @@ curved blades from the track's ragged edge to 11 m, drawn within 34 m; none unde
 stepping stones on the track: the
 kit's pale `RockPath_*` slabs read as a cartoon pavement on the dark ruts (removed on review);
 the stones are dark. All of them — field rocks, pebbles, the two boulders just off the track,
-half sunk (laid by their origin, not their lowest point) — are made in code (`rocks.ts`):
-worn, smooth, mossy on top. The kits' stones (Nature, KayKit) are 34–244 flat triangles and
-showed every facet; the new ones fill the same boxes, so the layout did not move. KayKit's
-rounded bushes were tried and rejected: smooth toy blobs next to the textured kits.
+half sunk (laid by their origin, not their lowest point) — are sculpted in Blender
+(`scripts/assets/stones.py`): split along planes, cracked and pitted at 160k points, and that
+relief baked into the colour and normals of models of 90–640 triangles. The shader (`rocks.ts`)
+gives each its own tone, rust and moss. They fill the same boxes as the kits' stones did, so
+the layout did not move.
+
+The ground wears two seamless tiles photographed from modelled litter (`flora_sheet.py`: needles,
+twigs, leaves, moss; gravel on the track) with their normals (high tier only). The floor is laid
+twice, turned, one or the other by broad patches: laid once, its repeat showed.
 
 Forest: the walk's trees are recycled ahead of the camera and never pass `GATE_Z + 4`; a
-static grove (same instanced meshes) frames the tavern and stands behind it. Nature kit:
-`Pine_5`, `Pine_2` (trunk only: its 14 low bare branches, cut to budget, turned into crooked
-sticks at eye level — the build keeps the bark's largest piece, `trunkOnly`), `DeadTree_3`,
-and rocks (`Pine_5` whole, 1.6k tris: cut to budget, the trunks by the path showed their
-corners; the others ≤ 1200, 6 draw calls). The dead
+static grove (same instanced meshes) frames the tavern and stands behind it.
+
+Every plant is ours (`scripts/assets/flora_sheet.py`, `flora.py`, `flora.mjs`; the kit's were
+painted cards with visible corners). A spruce bough is modelled needle by needle, a leafy twig
+leaf by leaf, and photographed flat under an even sky onto one 2048² sheet with alpha. A tree is
+tubes for its wood and cards cut from that sheet. Judge a tree from the path, 10–30 m away and
+walking (`walk` frames, not close-ups): a bough is one wide picture that slopes outwards and falls
+off to both sides like a roof, so it shows its face from everywhere, and 3–9 sprays
+break its outline; short sprays between the whorls close the crown round the trunk. Tried and dropped (review): a flat card with a
+"curtain" under it (straight edges, one even light), level plates of small sprays (neat from close
+by, torn strips on a bare pole from the path), twigs hanging straight down (weed caught in the tree).
+- The crown's volume is in the vertices (`settle` in `flora.py`): the green is weighed on a grid,
+  each corner is as dark as the green that hides the sky from it, and its normal points to where
+  the green thins out. So the leaves are turned up only 15 % here.
+- The sheet has a relief (`sheet_n.png`, high tier): each twig is lit as a round brush.
+- A card seen edge-on fades out (`leafy`): it drew a bright line through the crown.
+- One model per plant at every distance (a spruce 6–7k triangles, a bush 24k); the mist alone tells far
+  from near. A light copy stood in beyond 34 m (trees) and 17 m (bushes): one saw the plants change,
+  a long dissolve between the two still showed on the bushes (review), and it saved 0.7 ms of GPU a frame.
+  The low tier has lighter models of its own under the same names, the whole way too (`<plant>_low` in
+  `flora.py`: 1–2k a tree). Every 4 m of the walk `forest.ts` leaves out what is behind the visitor.
+- Leaves let light through (`leafy`): it wraps round the crown, and a card's back is lit as its
+  front, dimmer — lit as a surface of its own it was a black patch.
+- A cut-out's alpha is raised by its mip level: averaged down, needles fell under the alpha test
+  and the far crowns turned to combs.
+- No two spruces of one green (`GREENS`).
+- Snow lies on a card by the brightness of its picture (`NEEDLES`, `LEAVES` in `snow.ts`), on the
+  twigs and not between them: laid evenly it turned the boughs into sheets of paper. A spruce's
+  bough carries one heap that bridges the gaps, the twigs' ends stick out of it (`HEAP`): snow on every
+  twig was a black and white net from the path and boiled in motion.
+
+The dead
 trees branch only from ~2/3 of their height: within a few metres of the path the frame cut
 them into thick bare poles that read as broken trees (review), so the walk keeps 30 of them
 (was 80) 10–24 m off the camera line, where the whole silhouette shows in the mist. And
-undergrowth: `Bush_Common` (its red leaves repainted night green), `Bush_Common_Flowers`
-(30 %), `Fern_1`, `Grass_Wispy_Tall`, `Mushroom_Common` (night-tinted; the glowing caps and
-their halo sprites read as odd blobs and were removed on review), 7 draw calls
-(with the bushes' contact shadows).
-The bushes once read as black paper cut-outs, for two reasons: the build simplified them
-(900 → 247 tris) until the leaf cards fused into flat stretched sheets — now kept whole —
-and the cards facing away from the moon went black — now lit as if every leaf faced up (the
-normal 85 % towards world up), matte. The two bush materials share one `onBeforeCompile`
-source: three keys programs by that source, so each sets `customProgramCacheKey` (they
-silently shared one shader, recolour included).
+undergrowth: bushes (grey leaves on the sheet, coloured by the season), flowering ones
+(30 %), ferns, tall grass in ears, mushrooms (night-tinted; the glowing caps and
+their halo sprites read as odd blobs and were removed on review).
+A bush is grown, not clothed: 20 stems from one root rise and bow out, each forks four times, and
+short shoots stand round every twig, leaning out and to the light; on the high tier each of its ~5400 leaves is modelled, folded along its rib, and each flower of a head (`shrub` in
+`flora.py`). Before that: the kit's bush read as black paper cut-outs (simplified until its cards
+fused; the ones facing away from the moon black), and ours of big cards laid over a dome came
+apart into boards looking every way (review). Lit by the same `settle` as the crowns. One in three
+flowers: the same shrub, its flowers a part drawn for those only. Ferns: every leaflet hangs from the
+rib by itself (30 m). Trunks run out into five roots at the ground.
+Wind (`wind.ts`): gusts cross the forest as waves, a plant bends, its boughs and fronds nod each on
+their own, the near bushes' leaves flutter. Wood moves with its leaves: a tree's bark and needles share one
+`Sway`, a bush's stems are a copy of the bark with the bush's.
 Then they looked like they floated (review), for four reasons, each fixed:
 - they stood on their lowest vertex, 0.23 below the origin (1 % of the leaves): now on
   their origin, sunk 6 % of their height;
@@ -80,14 +115,14 @@ Then they looked like they floated (review), for four reasons, each fixed:
   now 32–35;
 - and nothing was under them: a soft contact shadow (radius 1.6 × scale; a small grid
   laid over the ground: a flat disc dived under it and showed a jagged edge) — at 1.05 the bush hid its own shadow. Pines stand at least their crown
-reach + 1.2 m from the camera line, so branches never cross the path.
+reach + 2 m from the camera line, so branches never cross the path.
 
 Who lives here (the world was alive by ear only). Everything follows from the time and the
 camera's place, nothing draws from the layout's random stream:
 - **the owl** (`owl.ts`), an eagle owl feathered card by card, sits on the bridge's left handrail, at the crown. Her head follows the
   visitor, she blinks, bows as she hoots, and at 6.6 m drops off the rail and flies up the
   path ahead of them, over the tavern's roof and out of sight behind it (the wings open halfway first, then to their full reach). The
-  path is the only way where no tree can stand: crowns keep 1.2 m off its line, and she once flew through a fir;
+  path is the only way where no tree can stand: crowns keep 2 m off its line, and she once flew through a fir;
 - **a hare** (`hare.ts`) sits side-on at the track's right edge 25 m into the walk, turns its head to the visitor
   at 17 m, crouches at 9 m and lopes across the track into the bushes: a half-bound posed after footage of a brown hare (2.4 strides a second,
   1.12 m each, 1.4 → 2.7 m/s). The poses follow the distance run, not the time, so a foot on the ground stays where it stands; it picks
