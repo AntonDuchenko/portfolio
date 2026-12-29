@@ -222,7 +222,8 @@ pines). The scene stays low-poly; the test is gone.
 winter), eyes in the bushes, moths at the lanterns (none in winter), the keeper and four
 guests in the hall. Walk at the bridge: summer 68 calls / 1.08M tris (low 626k), autumn 74 / 1.21M,
 winter 63 / 1.0M, Christmas 69 / 1.02M; hall 59–67 calls / 930k. GPU at 1080p on a desktop card: walk
-1.0–1.5 ms (autumn up to 2.1), hall 1.5–1.8.
+1.0–1.5 ms (autumn up to 2.1), hall 1.5–1.8. The hare's fur adds ~170k tris (low ~75k) until it runs off, and no
+measurable time.
 
 ## Per theme (scene first)
 

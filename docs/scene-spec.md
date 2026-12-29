@@ -84,10 +84,14 @@ reach + 1.2 m from the camera line, so branches never cross the path.
 
 Who lives here (the world was alive by ear only). Everything follows from the time and the
 camera's place, nothing draws from the layout's random stream:
-- **the owl** (`owl.ts`) sits on the bridge's left handrail, at the crown. Her head follows the
+- **the owl** (`owl.ts`), an eagle owl feathered card by card, sits on the bridge's left handrail, at the crown. Her head follows the
   visitor, she blinks, bows as she hoots, and at 6.6 m drops off the rail and flies up the
-  path ahead of them, over the trees to the right;
-- **a hare** at the track's right edge 25 m into the walk bolts across it at 8.5 m; white in winter;
+  path ahead of them, over the tavern's roof and out of sight behind it (the wings open halfway first, then to their full reach). The
+  path is the only way where no tree can stand: crowns keep 1.2 m off its line, and she once flew through a fir;
+- **a hare** (`hare.ts`) sits side-on at the track's right edge 25 m into the walk, turns its head to the visitor
+  at 17 m, crouches at 9 m and lopes across the track into the bushes: a half-bound posed after footage of a brown hare (2.4 strides a second,
+  1.12 m each, 1.4 → 2.7 m/s). The poses follow the distance run, not the time, so a foot on the ground stays where it stands; it picks
+  a way clear of trunks and boulders; white in winter, but for the ear tips;
 - **eyes** in the bushes within 7.5 m of the track, a pair every 6 m or more, blinking, seen
   from 26 m and shut at 8. In bushes only: over open ground they were two floating dots;
 - **moths** round the two lanterns at the door, not in winter;

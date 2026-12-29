@@ -36,8 +36,9 @@ Repository:
   storey, the side wing on the right — `JETTY`/`WING` in `config.ts` — yard), `hall` (the
   room behind the door: timber bays, lanterns over the front tables, hearth, bar; `revealHall`), `patrons`
   (the keeper and four guests who notice the visitor; |x| > .52: the poster is DOM, always on top),
-  `owl` (on the bridge's rail; the first hoot is hers), `wildlife` (the hare, eyes in the bushes, moths;
-  built with `shapes`, coloured by vertex), `post`. The animals follow from the time and the camera, so a replay
+  `animals` (the hare's and the owl's models, the light on fur and feathers), `owl` (on the bridge's rail; the first hoot is hers),
+  `hare` (its fur is grown in the shader: 22 thin shells over the skin, 10 on low; what is finer than a pixel is averaged, or the coat
+  crawls with dots from afar), `wildlife` (eyes in the bushes, moths), `post`. The animals follow from the time and the camera, so a replay
   needs no reset; whatever leaves its place is `castsNone` (a baked shadow would stay).
   Anything placed near the tavern (trees, undergrowth, terrain yard) checks `WING` too.
   Anything standing on the ground uses `surfaceY` (the rendered triangles), never the smooth
@@ -84,6 +85,11 @@ Repository:
   takes the geometry from there and fails if a model's bounds moved by more than 2 cm.
 - `scripts/assets/patrons.mjs` — the hall's people from the Character pack: posed (no clips left), clothes
   repainted, one vertex-coloured primitive each → `public/models/patrons.glb`. Runs after the build in `npm run assets`.
+- `scripts/assets/{hare,owl}.py` — the animals, sculpted in Blender from code (headless, the command is in the
+  files): `flesh.py` blends masses on bones into one skin and carries it from pose to pose (the poses are morph
+  targets), `feathers.py` paints the owl's feather sheet, `owl.py` lays ~1500 feathers along her body. Into
+  `assets-src/animals/`, committed; `animals.mjs` packs them into `public/models/animals.glb` (in `npm run assets`, no Blender
+  needed). `flesh.write_glb` writes the file itself: Blender's exporter recomputes the poses' normals.
 - `scripts/portrait/engrave.mjs` — the WANTED portrait (`public/portrait.webp`: the poster's
   face box and the hero frame, one file so the handover stays seamless) engraved from Anton's
   photo: line hatching bent round the form, cross-hatching in the shadows, an oval vignette.
@@ -119,7 +125,7 @@ Repository:
   night retune (sky, undergrowth, fireflies, grove, yard): walk 58 calls, 722k tris high /
   427k low (was 49, 539k / 333k); with the exterior rework (jetty, side wing, boards),
   whole (unsimplified) bushes with contact shadows, path rocks and 30 dead trees
-  (was 80): 61 calls, 706k / 420k; autumn theme 66 calls, 842k / 496k; winter 55, 684k / 407k; Christmas 63, 691k / 413k; after the theme polish (`docs/themes.md`) autumn 67, winter 56–57, Christmas 62 / 720k / 423k; after the scene pass summer 64 (the swinging sign +3), autumn 70, winter 61, Christmas 67; with the brook (+3: water, reeds, stones) summer 67, autumn 73, winter 64; after the shadows, rounded models and turf summer 62 calls / 1.04M tris high / 599k low, autumn 68 / 1.16M, Christmas 62 / 976k (the hall stays hidden until the door opens); with the animals and the hall's guests (+5–6 calls walking, five in the hall; the contact shadows' patches +30k tris) summer 68 / 1.08M / 626k low, autumn 74 / 1.21M, winter 63 / 1.0M, Christmas 69 / 1.02M — check FPS on a phone.
+  (was 80): 61 calls, 706k / 420k; autumn theme 66 calls, 842k / 496k; winter 55, 684k / 407k; Christmas 63, 691k / 413k; after the theme polish (`docs/themes.md`) autumn 67, winter 56–57, Christmas 62 / 720k / 423k; after the scene pass summer 64 (the swinging sign +3), autumn 70, winter 61, Christmas 67; with the brook (+3: water, reeds, stones) summer 67, autumn 73, winter 64; after the shadows, rounded models and turf summer 62 calls / 1.04M tris high / 599k low, autumn 68 / 1.16M, Christmas 62 / 976k (the hall stays hidden until the door opens); with the animals and the hall's guests (+5–6 calls walking, five in the hall; the contact shadows' patches +30k tris) summer 68 / 1.08M / 626k low, autumn 74 / 1.21M, winter 63 / 1.0M, Christmas 69 / 1.02M; with the sculpted hare and owl the first 25 m (the hare's fur, until it runs off) summer 71 / 1.28M / 719k low, winter 65 / 1.17M, then as before +10k; GPU time unchanged — check FPS on a phone.
 - FPS guard (`app.ts`): below 28 fps in 2 s windows lowers the pixel ratio (−25 %/step,
   floor 0.5); below 12 fps at the floor lands on the site. `?noguard` for tests.
 - Dev only: `window.__tavern` exposes scene/camera/renderer/state for numeric checks.
