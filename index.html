@@ -82,14 +82,39 @@
 <script>
 // Classic script, runs before the module graph: any init error (including a failed
 // import) must show up on the enter button instead of hanging silently. Hard rule 8.
+//
+// But not the errors of a page that is out of date. After a deploy a browser may still hold the
+// old page, whose code then meets the new models, or no code at all (src/version.ts). So the
+// server is asked, past the cache, which build is live — on load, and again before an error is
+// shown; if it is another one, the page goes there and the button keeps saying "loading…".
+// The address with ?v= is new to every cache on the way; the tag is taken off on arrival.
 (function () {
-  function show(msg) {
-    var b = document.getElementById('enter');
-    if (b && b.disabled) b.textContent = 'error: ' + (msg || 'see the console');
+  var BUILD = '__BUILD__', leaving = false;            // the id: vite.config.ts
+  var url = new URL(location.href), cameFor = url.searchParams.get('v');
+  if (cameFor) { url.searchParams.delete('v'); history.replaceState(history.state, '', url); }
+  function outdated() {
+    return fetch('version.json?t=' + Date.now(), { cache: 'no-store' })
+      .then(function (r) { return r.json(); })
+      .then(function (live) {
+        if (!live.build || live.build === BUILD || live.build === cameFor) return false;   // cameFor: never in circles
+        if (!leaving) { leaving = true; url.searchParams.set('v', live.build); location.replace(url); }
+        return true;
+      })
+      .catch(function () { return false; });           // offline, blocked or a dev server: carry on with this page
   }
-  addEventListener('error', function (e) { show(e.message); });
+  var enter = function () { return document.getElementById('enter'); };
+  function failed(msg) {                               // only while the visitor waits at the gate
+    if (leaving || enter() && !enter().disabled || document.body && document.body.classList.contains('landed')) return;
+    outdated().then(function (gone) {
+      if (!gone && enter()) enter().textContent = 'error: ' + (msg || 'see the console');
+    });
+  }
+  outdated();
+  addEventListener('error', function (e) {             // capturing: a script that is gone (404) does not bubble
+    if (e.message || e.target.tagName === 'SCRIPT') failed(e.message);
+  }, true);
   addEventListener('unhandledrejection', function (e) {
-    show(e.reason && e.reason.message ? e.reason.message : String(e.reason));
+    failed(e.reason && e.reason.message ? e.reason.message : String(e.reason));
   });
 })();
 </script>

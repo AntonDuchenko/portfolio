@@ -5,7 +5,7 @@ import { defineConfig } from 'vite';
 // GitHub Pages lets browsers keep every file for 10 minutes and its headers cannot be
 // changed, so after a deploy a visitor could get the old page, or the new code with old
 // models and sounds (their names never change). The id goes into those files' URLs
-// (`?v=`, src/version.ts) and into version.json, which the page checks on load.
+// (`?v=`, src/version.ts), into the page's head and into version.json, which the page checks on load.
 const commit = (() => { try { return execSync('git rev-parse --short HEAD').toString().trim(); } catch { return 'dev'; } })();
 const BUILD = `${commit}-${Date.now().toString(36)}`;
 
@@ -16,6 +16,7 @@ export default defineConfig({
   plugins: [{
     name: 'version-json',
     apply: 'build',
+    transformIndexHtml: html => html.replace('__BUILD__', BUILD),
     generateBundle() {
       this.emitFile({ type: 'asset', fileName: 'version.json', source: JSON.stringify({ build: BUILD }) });
     }
