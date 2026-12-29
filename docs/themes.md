@@ -167,7 +167,7 @@ before — its frames differ only by the window light on the ground.
   the recess (the fire light had blown the bare stone out to white, and the flames could
   not show against it). Hidden until the door opens, like the hall's Christmas dressing.
 - Winter's frost (`scene/frost.ts`): icicles on the main roof's side eaves and the wing's
-  front eave (measured from the kit's bounds); low snow banks along both edges of the track,
+  front eave (each hung by a ray on the tile above it); low snow banks along both edges of the track,
   long and overlapping so they run together, and drifts against the hall's left wall and
   the wing's outer wall — lit by the windows' and lanterns' painted light like the ground
   (terrain.ts `groundLit`).
