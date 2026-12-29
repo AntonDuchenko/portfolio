@@ -111,7 +111,8 @@
   }
   outdated();
   addEventListener('error', function (e) {             // capturing: a script that is gone (404) does not bubble
-    if (e.message || e.target.tagName === 'SCRIPT') failed(e.message);
+    // the site's own only: ad blockers stop the analytics' scripts, and nothing is broken
+    if (e.message || e.target.tagName === 'SCRIPT' && e.target.src.indexOf(location.origin + '/') === 0) failed(e.message);
   }, true);
   addEventListener('unhandledrejection', function (e) {
     failed(e.reason && e.reason.message ? e.reason.message : String(e.reason));

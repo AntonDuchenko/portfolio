@@ -56,3 +56,19 @@ test('an error of the live build itself is shown, without a reload', async ({ pa
   await expect(page.locator('#enter')).toContainText('error:', { timeout: 120_000 });
   expect(seen.loads).toBe(1);
 });
+
+// analytics loads scripts of its own, and ad blockers stop them: the live site said "error" for it
+test('a blocked script of another site is not an error', async ({ page }) => {
+  const seen = await watch(page);
+  await page.route('https://blocked.example/**', r => r.abort());
+  await page.addInitScript(() => {
+    addEventListener('DOMContentLoaded', () => {
+      const script = document.createElement('script');
+      script.src = 'https://blocked.example/analytics.js';
+      document.head.append(script);
+    });
+  });
+  await page.goto(URL);
+  await expect(page.locator('#enter')).toBeEnabled({ timeout: 120_000 });
+  expect(seen.said.join()).not.toContain('error');
+});
