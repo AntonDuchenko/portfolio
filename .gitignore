@@ -3,6 +3,7 @@ dist/
 .DS_Store
 test-results/
 playwright-report/
+__pycache__/
 
 # Raw 144 MB field recording; processed version lives in public/audio/forest.mp3
 assets-src/audio/410357__felixblume__*.wav

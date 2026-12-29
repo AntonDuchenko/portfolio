@@ -13,6 +13,8 @@ Raw material the build is made from. Kept in the repo, never shipped: Vite only 
 - `refined/` — geometry of the building's and furniture's models with the edges rounded, made
   from `kits/` by `scripts/assets/bevel.py` (Blender, headless; the command is in the file).
   The build takes the shape from here and the materials from the kit; it needs no Blender.
+- `animals/` — the hare and the owl (and the sheet her feathers are cut from), made from code by
+  `scripts/assets/hare.py` and `owl.py` (Blender, headless). `scripts/assets/animals.mjs` packs them.
 - `audio/` — the original CC recordings from freesound.org (`<id>__<author>__<name>`).
   Edited and denoised copies live in `public/audio/`. The 144 MB forest field recording
   (`410357__felixblume__*`) is not committed; its processed loop is `public/audio/forest.mp3`.
