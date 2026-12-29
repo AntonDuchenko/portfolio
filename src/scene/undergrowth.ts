@@ -1,46 +1,53 @@
-import { Color, type Material, Object3D } from 'three';
+import { type Box3, Color, type Material, Object3D } from 'three';
 import { GATE_Z, TAV_END, TAV_HW, WING } from '../config';
 import { Q } from '../quality';
 import { rand, random, side } from '../random';
 import { bounds, instanced, parts } from './assets';
-import { foliage, repainted, tinted } from './foliage';
-import { night } from './forest';
+import { foliage, MOONLIT_GREENS, repainted, tinted } from './foliage';
+import { night, type Placement, standing } from './forest';
 import { addShadow } from './shadows';
+import { snowy } from './snow';
 import { scene } from './stage';
 import { pathX, surfaceY } from './terrain';
+import { windy } from './wind';
 import { look } from '../theme/themes';
 
-/* Undergrowth from the Nature kit: bushes, ferns and tall wispy grass along the walk and in
+/* Undergrowth (scripts/assets/flora.py): bushes, ferns and tall wispy grass along the walk and in
    the tavern's yard, and small clusters of mushrooms at the path's edge (no glow: the warm
-   caps and their halos read as odd blobs, removed on review). Static, laid from just behind
-   the start to the tavern; one draw call per model part (6) and one for the bushes' contact
-   shadows. Bases sink into the ground (hard rule 1). */
+   caps and their halos read as odd blobs, removed on review). They stay where they are laid, from just
+   behind the start to the tavern. Bushes and ferns are modelled leaf by leaf, on the low tier as
+   cards (`standing`, forest.ts); a contact shadow lies under every bush.
+   Bases sink into the ground (hard rule 1). */
 
 export interface Item { x: number; z: number; s: number; sy?: number }
 
 /** `rooted`: the model's origin is its ground line and the parts below it are roots and
  *  stray low leaves meant to be buried — it stands on its origin, at the lowest ground
  *  under its footprint (on a slope its downhill edge hung in the air). Otherwise its lowest
- *  point goes to the ground at its centre. (The bushes reach 0.23 below their origin with
- *  1 % of their vertices: stood on that, they hovered 0.2–0.4 m.) Returns the placements. */
-function lay(name: string, items: Item[], material?: (m: Material) => Material, rooted = false) {
-  if (!items.length || look.hide?.includes(name)) return [];   // the season has none (winter: ferns)
-  const ps = parts('forest', name), b = bounds(ps), r = Math.max(b.max.x, -b.min.x, b.max.z, -b.min.z) * .6;
-  ps.forEach(p => night(p.material));
-  const meshes = instanced(ps, items.length), o = new Object3D();
-  if (material) meshes.forEach(m => { m.material = material(m.material); });
-  items.forEach((it, i) => {
+ *  point goes to the ground at its centre. (The bushes once reached 0.23 below their origin with
+ *  1 % of their vertices: stood on that, they hovered 0.2–0.4 m.) */
+function placed(b: Box3, items: Item[], rooted: boolean): Placement[] {
+  const r = Math.max(b.max.x, -b.min.x, b.max.z, -b.min.z) * .6;
+  return items.map(it => {
     const k = it.sy ?? it.s, d = r * it.s;
     const ground = rooted
       ? Math.min(...[[0, 0], [d, 0], [-d, 0], [0, d], [0, -d]].map(([dx, dz]) => surfaceY(it.x + dx, it.z + dz))) - .06 * k
       : surfaceY(it.x, it.z) - .03 - b.min.y * k;
-    o.position.set(it.x, ground, it.z);
-    o.rotation.set(0, rand(0, 6.28), 0);
-    o.scale.set(it.s, it.sy ?? it.s, it.s); o.updateMatrix();
+    return { x: it.x, y: ground, z: it.z, h: k, w: it.s, ry: rand(0, 6.28) };
+  });
+}
+
+/** one model for every distance */
+function lay(name: string, items: Item[], rooted = false) {
+  if (!items.length || look.hide?.includes(name)) return;   // the season has none (winter: ferns)
+  const ps = parts('forest', name), o = new Object3D();
+  ps.forEach(p => night(p.material));
+  const meshes = instanced(ps, items.length);
+  placed(bounds(ps), items, rooted).forEach((p, i) => {
+    o.position.set(p.x, p.y, p.z); o.rotation.set(0, p.ry ?? 0, 0); o.scale.set(p.w, p.h, p.w); o.updateMatrix();
     for (const m of meshes) m.setMatrixAt(i, o.matrix);
   });
   for (const m of meshes) { m.instanceMatrix.needsUpdate = true; m.computeBoundingSphere(); scene.add(m); }
-  return items;
 }
 
 /* Contact shadows under the bushes (shadows.ts): lit from above (see foliage) they cast
@@ -49,26 +56,43 @@ function contactShadows(items: Item[], radius: number) {
   for (const it of items) addShadow({ x: it.x, z: it.z, rx: radius * it.s, k: 1 });
 }
 
+/** the holiday's tree with its parcels, and the view of them from the path */
+const byTree = (x: number, z: number) => {
+  const tree = look.decor?.tree;
+  return tree !== undefined && (Math.hypot(x - tree[0], z - GATE_Z - tree[1]) < 3
+    || (x > tree[0] - 2 && x < 0 && z > GATE_Z + 1.2 && z < GATE_Z + 10));
+};
 /** clear of the building and its doorstep, the side wing, and the yard in front of the wing (its
  *  cart and the view of it from the path) */
 const yard = (x: number, z: number) => (Math.abs(x) < TAV_HW + .6 && z > TAV_END - .6 && z < GATE_Z + 1.2)
   || (x > 0 && x < WING.x1 + .8 && z > WING.z1 - .8 && z < WING.z0 + .8)
   || (x > WING.x0 && x < WING.x1 + 4 && z > WING.z0 && z < GATE_Z + 9)
-  || (look.decor?.tree !== undefined && Math.hypot(x - look.decor.tree[0], z - GATE_Z - look.decor.tree[1]) < 3);   // the yard tree
+  || byTree(x, z);
 
-// the plain bush wears the twisted tree's red leaves: keep their pattern (the texture's
-// brightness) in a dark night green, a little darker than the ferns (lit from above, the
-// whole bush catches the sky light)
-const greenBush = (m: Material) => foliage(m, tinted(...(look.bush ?? [.075, .1, .066])));
-// the flowering bush: leaves a shade darker than the ferns' night tint (a copy — the window
-// boxes keep the untinted leaves under their lanterns), the flowers dimmed and cooled
-const flowerBush = (m: Material) => {
-  const petals = m.name === 'Flowers' ? look.recolor?.Flowers : undefined;   // a season's own flowers (autumn)
-  const g = foliage(m, petals ? repainted(...petals) : '');
-  // repainted, they are dimmed without the cooling: blue on orange turned them to mud
-  g.color.multiply(new Color(m.name === 'Flowers' ? (petals ? 0x9a9a9a : 0x606680) : look.bloomLeaves ?? 0x303d3a));
-  return g;
-};
+/** its leaves are modelled one by one: cards on the low tier (scripts/assets/flora.py) */
+const LEAF_BY_LEAF = Q.tier === 'high';
+/** a shrub's leaves: `recolor` as in foliage.ts */
+export const shrubLeaves = (m: Material, recolor: string) =>
+  foliage(m, recolor, undefined, [1.2, { reach: .04, bough: .045, leaf: LEAF_BY_LEAF ? .014 : undefined }], LEAF_BY_LEAF ? 0 : undefined);
+// no two shrubs of one green (× the season's)
+const GREENS = [[1, 1, 1], [.8, .9, .95], [1.2, 1.12, .85]].map(([r, g, b]) => new Color(r, g, b));
+
+/** The shrubs: `plain` without flowers, the rest with them. Their leaves are photographed grey: their
+ *  brightness in the season's dark green, a little darker than the ferns. */
+function shrubs(items: Item[], plain: number) {
+  const data = placed(bounds(parts('forest', 'bush')), items, true);
+  const stems = (m: Material) => { const own = m.clone(); snowy(own, .46); windy(own, 1.2, { reach: .04, bough: .045 }); return own; };   // the trees' bark sways as a tree
+  const green = tinted(...(look.bush ?? [.115, .15, .098])), bloomLeaves = new Color(...(look.bloomLeaves ?? [.88, 1.15, .74]));
+  standing('bush', data, m => m.name === 'Flowers' ? null : m.name.startsWith('Leaves') ? shrubLeaves(m, green) : stems(m),
+    i => i < plain ? GREENS[i % GREENS.length] : bloomLeaves);
+  const own = look.recolor?.Flowers, petals = own ? repainted(...own) : MOONLIT_GREENS;   // a season's own flowers (autumn)
+  standing('bush', data.slice(plain), m => {
+    if (m.name !== 'Flowers') return null;
+    const g = shrubLeaves(m, petals);
+    g.color.multiply(new Color(own ? 0x9a9a9a : 0x8a8a96));   // dimmed; repainted, not cooled: blue on orange turned them to mud
+    return g;
+  });
+}
 
 /** `clear`: false where nothing may grow (winter's lantern posts). Returns the bushes. */
 export function buildUndergrowth(startZ: number, clear: (x: number, z: number) => boolean) {
@@ -102,10 +126,12 @@ export function buildUndergrowth(startZ: number, clear: (x: number, z: number) =
   }
 
   const free = (p: Item) => !yard(p.x, p.z) && clear(p.x, p.z);
-  const bushes = [...lay('bush', bush.filter(free), greenBush, true), ...lay('flowers', bloom.filter(free), flowerBush, true)];
-  contactShadows(bushes, 1.6);
-  lay('fern', fern.filter(free));
-  lay('tallgrass', tall.filter(p => clear(p.x, p.z)));
+  const plain = bush.filter(free), bushes = [...plain, ...bloom.filter(free)];
+  shrubs(bushes, plain.length);
+  contactShadows(bushes, 1.25);
+  const ferns = fern.filter(free);
+  if (!look.hide?.includes('fern')) standing('fern', placed(bounds(parts('forest', 'fern')), ferns, true), m => m);
+  lay('tallgrass', tall.filter(p => clear(p.x, p.z)), true);
   lay('mushroom', shroom);
   return bushes;
 }

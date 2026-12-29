@@ -1,4 +1,4 @@
-import { type BufferGeometry, ConeGeometry, type Group, Mesh, MeshStandardMaterial, type Object3D, Raycaster, SphereGeometry, Vector3 } from 'three';
+import { BufferAttribute, type BufferGeometry, ConeGeometry, type Group, Mesh, MeshStandardMaterial, type Object3D, Raycaster, SphereGeometry, Vector3 } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { GATE_Z, JETTY, TAV_END, TAV_HW, TAV_LEN, WING } from '../config';
 import { Q } from '../quality';
@@ -65,7 +65,11 @@ function icicles(front: Group) {
 
 /** a low mound: an ellipsoid sunk into the ground so only its gentle top shows */
 function mound(x: number, z: number, rx: number, ry: number, rz: number, turn: number) {
-  return new SphereGeometry(1, 12, 6).scale(rx, ry, rz).rotateY(turn).translate(x, surfaceY(x, z) - ry * .5, z);
+  const g = new SphereGeometry(1, 14, 8).scale(rx, ry, rz).rotateY(turn).translate(x, surfaceY(x, z) - ry * .5, z);
+  // thinning out to nothing where it meets the ground: a solid one drew a hard line along the track
+  const p = g.attributes.position, c = new Float32Array(p.count * 4).fill(1);
+  for (let i = 0; i < p.count; i++) c[i * 4 + 3] = (p.getY(i) - surfaceY(p.getX(i), p.getZ(i))) / (ry * .4);
+  return g.setAttribute('color', new BufferAttribute(c, 4));
 }
 
 function banks(startZ: number) {
@@ -87,10 +91,12 @@ function banks(startZ: number) {
     gs.push(mound(-TAV_HW - .2, z, .42 + .1 * hash(i + 40), .2 + .08 * hash(i + 41), .75, 0));
   for (let z = WING.z0 - .3, i = 0; z > WING.z1; z -= 1.1, i++)
     gs.push(mound(WING.x1 + .22, z, .4, .18 + .07 * hash(i + 60), .7, 0));
-  const snow = new MeshStandardMaterial({ roughness: 1 });
+  const snow = new MeshStandardMaterial({ roughness: 1, vertexColors: true, transparent: true, depthWrite: false });
   snow.color.copy(SNOW);
   groundLit(snow);
-  scene.add(castsNone(new Mesh(mergeGeometries(gs), snow)));
+  const mesh = castsNone(new Mesh(mergeGeometries(gs), snow));
+  mesh.renderOrder = -1;                              // the ground's: under the contact shadows and the mist
+  scene.add(mesh);
 }
 
 export function buildFrost(front: Group, startZ: number) {

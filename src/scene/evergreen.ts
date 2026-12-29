@@ -1,15 +1,16 @@
 import {
-  BoxGeometry, type BufferGeometry, CanvasTexture, Color, DoubleSide, Float32BufferAttribute, Matrix4, Mesh,
-  MeshStandardMaterial, type Object3D, PlaneGeometry, Quaternion, SphereGeometry, TorusGeometry, Vector3
+  BoxGeometry, type BufferGeometry, Color, Float32BufferAttribute, Matrix4, Mesh,
+  MeshStandardMaterial, type Object3D, Quaternion, SphereGeometry, TorusGeometry, Vector3
 } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { LIT_FROM_ABOVE } from './foliage';
-import { snowy } from './snow';
+import { kitMaterial, parts } from './assets';
+import { leafy, LIT_FROM_ABOVE } from './foliage';
+import { NEEDLES, snowy } from './snow';
 
 /* Evergreen decorations: fir sprigs (the window boxes in winter, the Christmas wreaths and
    garlands) and the small painted pieces that go with them (berries, bows, parcels).
 
-   A sprig is two crossed cards of a fir branch painted on a canvas, alpha-cut and lit from
+   A sprig is two crossed cards of the spruces' own bough (their sheet), alpha-cut and lit from
    above like the bushes (foliage.ts): a ring of them reads as one bushy mass, where the
    first wreath — a smooth torus — read as a plastic ring. Everything here wears one of two
    materials (fir, painted with vertex colours), so mergeStatic turns a whole set of
@@ -19,37 +20,15 @@ import { snowy } from './snow';
 /** a stable pseudo-random number in [0, 1) for an index */
 export const hash = (i: number) => { const s = Math.sin(i * 12.9898 + 78.233) * 43758.5453; return s - Math.floor(s); };
 
-function firTexture() {
-  const c = document.createElement('canvas'); c.width = 128; c.height = 256;
-  const x = c.getContext('2d')!;
-  x.lineCap = 'round';
-  // needles in pairs along the stem, swept towards the tip and shorter near it; dense
-  // enough that the card stays solid when mipmapped at a distance (thin needles thinned
-  // the sprig to its stem)
-  for (let i = 0; i < 120; i++) {
-    const t = i / 120, y = 250 - t * 238, len = 44 * (1 - t * .5) * (.85 + .3 * hash(i));
-    for (const s of [-1, 1]) {
-      const a = .8 + .35 * hash(i * 2 + s);
-      x.strokeStyle = `hsl(${115 + 25 * hash(i + 300)}, 34%, ${22 + 16 * hash(i * 3 + s + 900)}%)`;
-      x.lineWidth = 5;
-      x.beginPath(); x.moveTo(64, y); x.lineTo(64 + s * Math.sin(a) * len, y - Math.cos(a) * len); x.stroke();
-    }
-  }
-  x.strokeStyle = '#3e2c1a'; x.lineWidth = 4;
-  x.beginPath(); x.moveTo(64, 255); x.lineTo(64, 14); x.stroke();
-  const t = new CanvasTexture(c); t.colorSpace = 'srgb'; t.anisotropy = 4;
-  return t;
-}
-
 let firMat: MeshStandardMaterial | null = null;
-/** the fir sprigs' material: night green; the lanterns warm it where they reach */
+/** the fir sprigs' material: the spruces' needles, night green; the lanterns warm it where they reach */
 export function fir() {
   if (firMat) return firMat;
-  firMat = new MeshStandardMaterial({ map: firTexture(), alphaTest: .45, side: DoubleSide, roughness: 1 });
-  firMat.color.setRGB(.3, .38, .34);
+  firMat = kitMaterial('forest', 'Leaves_Pine').clone() as MeshStandardMaterial;   // GLTFLoader makes no other kind
+  firMat.color.setRGB(.9, 1, .9);
   firMat.customProgramCacheKey = () => 'fir';
-  firMat.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_maps>', LIT_FROM_ABOVE); };
-  snowy(firMat, .5, true);
+  firMat.onBeforeCompile = sh => { sh.fragmentShader = leafy(sh.fragmentShader).replace('#include <normal_fragment_maps>', LIT_FROM_ABOVE); };
+  snowy(firMat, .5, true, NEEDLES);
   return firMat;
 }
 
@@ -71,15 +50,14 @@ export function paint(g: BufferGeometry, hex: number) {
 }
 
 const UP = new Vector3(0, 1, 0);
-/** One sprig: two crossed cards `len` long from `base` along `dir`, turned `roll` about it.
- *  Width 40 % of the length, like the painted branch. */
+let twig: BufferGeometry | null = null;
+/** One sprig: two crossed cards of a spruce bough's end (scripts/assets/flora.py), `len` long from
+ *  `base` along `dir`, turned `roll` about it */
 export function sprig(base: Vector3, dir: Vector3, len: number, roll: number): BufferGeometry {
-  const w = len * .4;
-  const a = new PlaneGeometry(w, len).translate(0, len / 2, 0), b = a.clone().rotateY(Math.PI / 2);
-  const g = mergeGeometries([a, b]);
+  twig ??= parts('forest', 'sprig')[0].geometry;
   const q = new Quaternion().setFromUnitVectors(UP, dir.clone().normalize())
     .multiply(new Quaternion().setFromAxisAngle(UP, roll));
-  return g.applyMatrix4(new Matrix4().compose(base, q, new Vector3(1, 1, 1)));
+  return twig.clone().applyMatrix4(new Matrix4().compose(base, q, new Vector3(len, len, len)));
 }
 
 /** a mesh of sprigs (one geometry) */

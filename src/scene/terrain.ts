@@ -1,7 +1,8 @@
-import { BufferAttribute, BufferGeometry, Color, type Material, Mesh, MeshStandardMaterial, Vector4 } from 'three';
+import { BufferAttribute, BufferGeometry, Color, type Material, Mesh, MeshStandardMaterial, RepeatWrapping, type Texture, Vector4 } from 'three';
 import { GATE_Z, JETTY, MOD, TAV_END, TAV_HW, WING } from '../config';
 import { Q } from '../quality';
 import { look } from '../theme/themes';
+import { kitMaterial } from './assets';
 import { BAND, BROOK, BROOK_GLSL, brookCut, brookValley } from './brookShape';
 import { SNOW } from './snow';
 import { castsNone } from './shadowMaps';
@@ -125,6 +126,15 @@ vec3 windowLight(vec2 p) {
 const PATH_GLSL = /* glsl */`
 varying vec3 vTerrW;
 uniform float uGate, uLitter, uSnow;
+uniform sampler2D tFloor, tTrack;
+#ifdef TILE_RELIEF
+uniform sampler2D tFloorN, tTrackN;
+#endif
+// the tiles (flora_sheet.py), 2.4 m square; the floor is laid twice, turned, one or the other by
+// broad patches, so its repeat is not seen
+const mat2 TURN = mat2(.8, .6, -.6, .8);
+vec2 floorUv(vec2 w) { return w / 2.4; }
+vec2 floorUv2(vec2 w) { return TURN * w / 3.1 + .37; }
 uniform vec3 uSnowCol;
 uniform vec3 uLeafA, uLeafB, uLeafC, uLeafD;
 float th(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
@@ -136,7 +146,6 @@ float pathX(float z) {
   float k = clamp((z - (uGate + 4.)) / 12., 0., 1.);
   return (sin(z * .043 + 1.1) * .42 + sin(z * .117 + .3) * .18) * k;
 }
-float clod(vec2 p) { return tn(p * 3.1) * .5 + tn(p * 8.7) * .32 + tn(p * 21.) * .18; }
 ${BROOK_GLSL}
 ${LIGHT_GLSL}`;
 const PAINT_GLSL = /* glsl */`
@@ -153,12 +162,14 @@ const PAINT_GLSL = /* glsl */`
   float grain = tn(w * 7.) * .6 + tn(w * 19.) * .4;
   vec3 dirt = vec3(.064, .056, .045) * (.8 + .4 * grain);
   float rut = exp(-pow((ax - .55) / .17, 2.)) * (.6 + .4 * tn(vec2(w.y * .8, side)));
+  dirt *= texture2D(tTrack, w / 2.4).rgb / vec3(.122, .098, .072);
   dirt *= 1. - .38 * rut;
   float mid = (1. - smoothstep(.12, .32, ax)) * (.4 + .6 * tn(vec2(w.y * 1.7, 3.1)));
   dirt = mix(dirt, vec3(.036, .046, .03), mid * .55);
   float patchN = tn(w * .11) * .65 + tn(w * .37) * .35;
-  vec3 ground = diffuseColor.rgb * (.55 + .8 * patchN);
-  ground = mix(ground, ground * vec3(.78, 1.12, .72), smoothstep(.5, .75, tn(w * .23 + 9.)));
+  float lay = smoothstep(.42, .58, tn(w * .6 + 3.));
+  vec3 ground = mix(texture2D(tFloor, floorUv(w)).rgb, texture2D(tFloor, floorUv2(w)).rgb, lay) * diffuseColor.rgb * (.55 + .8 * patchN);
+  ground = mix(ground, ground * vec3(.78, 1.3, .72), smoothstep(.5, .75, tn(w * .23 + 9.)));
   float verge = (1. - smoothstep(edge, edge + 1.2, ax)) * step(uGate, w.y) * (1. - banks);
   ground = mix(ground, dirt * .8, verge * .35);
   vec3 col = mix(ground, dirt, onPath);
@@ -194,8 +205,9 @@ const PAINT_GLSL = /* glsl */`
       float a = th(cell + 3.) * 6.283, s = sin(a), k = cos(a), size = .45 + .9 * th(cell + 4.);
       float aspect = .14 + .1 * th(cell + 6.);
       vec2 d = (f - c) / size; d = vec2(k * d.x + s * d.y, -s * d.x + k * d.y);
-      // pointed at both ends, a midrib down its length
-      float leafD = length(vec2(d.x / .36, d.y / (aspect * (1. - .7 * abs(d.x) / .36))));
+      // broad near its stalk and drawn to a point, toothed, a midrib down its length
+      float len = clamp(d.x / .72 + .5, 0., 1.);
+      float leafD = abs(d.y) / (aspect * 1.5 * pow(len, .55) * (1. - len * len) * (1. + .12 * sin(len * 46.)) + .001);
       if (leafD > 1. || abs(d.x) > .36) continue;
       float pick = th(cell + 5.);
       vec3 leaf = pick < .3 ? uLeafA : pick < .55 ? uLeafD : pick < .8 ? uLeafB : uLeafC;
@@ -213,29 +225,38 @@ const PAINT_GLSL = /* glsl */`
    way light falls on it: faint on the dark earth, a warm pool on snow. The open door pours
    the hall's light out (`doorSpill`, set with the door's angle). */
 const WINDOW_LIGHT = 3.2;
-/* Relief in the light (high tier): clods, grit and footprints turn the surface's normal, so the
-   ground is not a smooth sheet under the lanterns. By differences of the noise's height, only
-   where a pixel is smaller than the grain; softer under snow. */
+/* Relief in the light (high tier): the tiles' own normals — needles, moss, grit — turn the
+   surface's, so the ground is not a smooth sheet under the lanterns; softer under snow. The tile's
+   right is the world's +x, its top −z. */
 const RELIEF_GLSL = /* glsl */`
 {
   vec2 w = vTerrW.xz;
-  float fine = 1. - smoothstep(.01, .06, length(fwidth(w)));
-  if (fine > 0.) {
-    vec2 e = vec2(.03, 0.);
-    float h = clod(w);
-    vec2 slope = vec2(clod(w + e.xy) - h, clod(w + e.yx) - h) / e.x;
-    vec3 up = vec3(-slope.x, 0., -slope.y) * fine * mix(.05, .03, uSnow);
-    normal = normalize(normal + (viewMatrix * vec4(up, 0.)).xyz);
-  }
+  vec2 floorN = mix(texture2D(tFloorN, floorUv(w)).xy, (texture2D(tFloorN, floorUv2(w)).xy - .5) * TURN + .5, smoothstep(.42, .58, tn(w * .6 + 3.)));
+  float edge = 1.15 + tn(vec2(w.y * .45, sign(w.x - pathX(w.y)) * 7.3)) * .5;
+  vec2 lean = (mix(texture2D(tTrackN, w / 2.4).xy, floorN, smoothstep(edge - .3, edge + .3, abs(w.x - pathX(w.y)))) - .5) * 2.;
+  normal = normalize(normal + (viewMatrix * vec4(vec3(lean.x, 0., -lean.y) * mix(.9, .25, uSnow), 0.)).xyz);
 }`;
 export const doorSpill = { value: 0 };
 
+/** a tile that repeats, sharp where the ground runs away from the eye */
+function tiled(t: Texture | null) {
+  if (!t) throw new Error('forest.glb: the ground has no texture');
+  t.wrapS = t.wrapT = RepeatWrapping; t.anisotropy = 8; t.needsUpdate = true;
+  return t;
+}
+
 const earth = new MeshStandardMaterial({ roughness: 1 });
-earth.color.setRGB(.04, .048, .035);              // linear; darker than before — the mist is lighter now
+if (Q.tier === 'high') earth.defines = { ...earth.defines, TILE_RELIEF: '' };
+earth.color.setRGB(.52, .7, .7);                 // × the floor's tile: dimmed for the night, less red
 earth.onBeforeCompile = sh => {
   sh.uniforms.uGate = { value: GATE_Z };
   sh.uniforms.uDoor = doorSpill;
   sh.uniforms.uLamps = lamps;
+  for (const name of ['floor', 'track'] as const) {
+    const m = kitMaterial('forest', name) as MeshStandardMaterial, key = name === 'floor' ? 'tFloor' : 'tTrack';
+    sh.uniforms[key] = { value: tiled(m.map) };
+    if (m.normalMap) sh.uniforms[`${key}N`] = { value: tiled(m.normalMap) };
+  }
   // the theme's fallen leaves: their colours lit like the ground (×3, dimmed by night)
   const leaf = (i: number) => ({ value: new Color(look.leaves?.[i] ?? 0).multiplyScalar(.09) });
   sh.uniforms.uLitter = { value: look.litter ?? 0 };

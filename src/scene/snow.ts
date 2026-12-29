@@ -1,5 +1,6 @@
 import { Color, type Material } from 'three';
 import { GATE_Z, JETTY, STOREY, TAV_END, TAV_HW } from '../config';
+import { Q } from '../quality';
 import { look } from '../theme/themes';
 
 /* Snow on whatever faces up (the theme's `snow`, winter): pine boughs, rocks, roofs, bushes.
@@ -31,29 +32,52 @@ const WORLD_POS = /* glsl */`
   vSnowW = (modelMatrix * snowW).xyz;
 }`;
 
-const GLSL = (amount: number, from: number, outdoors: boolean) => `
-{
+/** Snow on a card of the forest's sheet lies in lumps: on its twigs and leaves, not in the dark
+ *  between them (`grain`: the picture's green there and here, linear), and dimmer inside the crown,
+ *  whose shade is in the vertices' colour. Laid evenly it turned the cards to white paper. */
+export interface Grain { from: number; to: number; heaped: boolean }
+export const LEAVES: Grain = { from: .16, to: .5, heaped: false };
+/** A spruce's paw carries one heap: snow bridges the gaps between the twigs and only their ends stick
+ *  out of it. Laid twig by twig it was a black and white net, which boiled as the visitor walked and
+ *  hid the tree's tiers. */
+export const NEEDLES: Grain = { from: .02, to: .1, heaped: true };
+const HEAP_LOD = Q.tier === 'high' ? 4 : 3;   // 3 cm of a twig, the widest gap snow bridges: 16 texels of the 2048 px sheet, 8 of the low tier's
+const LUMPS = ({ from, to, heaped }: Grain) => /* glsl */`
+  float lump = smoothstep(${from.toFixed(3)}, ${to.toFixed(3)}, texture2D(map, vMapUv, 2.).g);${heaped ? `
+  lump = mix(lump * .6, .75 + .35 * smoothstep(.3, .8, textureLod(map, vMapUv, ${(HEAP_LOD + .5).toFixed(1)}).a), smoothstep(0., .5, heap));
+  normal = normalize(mix(normal, normalize(vNormal), heap * .85));` : ''}
+  float lit = mix(.3, 1., vColor.g) * mix(.55, 1.1, lump);`;
+/** before the alpha test: how thick the heap lies here, and the gaps under it closed */
+const HEAP = (amount: number, outdoors: boolean) => /* glsl */`
+float heap = smoothstep(.17, .4, textureLod(map, vMapUv, ${HEAP_LOD.toFixed(1)}).a)
+  * smoothstep(.1, .5, inverseTransformDirection(normalize(vNormal), viewMatrix).y) * ${amount.toFixed(2)}${outdoors ? ' * snowOutdoors(vSnowW)' : ''};
+diffuseColor.a = max(diffuseColor.a, heap);
+#include <alphatest_fragment>`;
+
+const GLSL = (amount: number, from: number, outdoors: boolean, grain?: Grain) => `
+{${grain ? LUMPS(grain) : ''}
   float snowUp = inverseTransformDirection(normal, viewMatrix).y;
-  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(${SNOW.r.toFixed(3)}, ${SNOW.g.toFixed(3)}, ${SNOW.b.toFixed(3)}),
-    smoothstep(${from.toFixed(2)}, ${(from + .35).toFixed(2)}, snowUp) * ${amount.toFixed(2)}${outdoors ? ' * snowOutdoors(vSnowW)' : ''});
+  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(${SNOW.r.toFixed(3)}, ${SNOW.g.toFixed(3)}, ${SNOW.b.toFixed(3)})${grain ? ' * lit' : ''},
+    smoothstep(${from.toFixed(2)}, ${(from + .35).toFixed(2)}, snowUp) * ${amount.toFixed(2)}${outdoors ? ' * snowOutdoors(vSnowW)' : ''}${grain ? ' * lump' : ''} * float(gl_FrontFacing));
 }`;
 
 const done = new WeakSet<Material>();
 /** `from`: the cosine of the steepest slope that holds snow (0.5 = 60°; roofs hold it
- *  steeper — their tiles are cut in steps) */
-export function snowy(m: Material, from = .5, outdoors = false): void {
+ *  steeper — their tiles are cut in steps); `grain`: a card of the forest's sheet */
+export function snowy(m: Material, from = .5, outdoors = false, grain?: Grain): void {
   const amount = look.snow ?? 0;
   if (!amount || done.has(m)) return;
   done.add(m);
   const before = m.onBeforeCompile.bind(m), key = m.customProgramCacheKey.bind(m);
-  m.customProgramCacheKey = () => key() + `|snow${amount}${from}${outdoors ? 'out' : ''}`;
+  m.customProgramCacheKey = () => key() + `|snow${amount}${from}${outdoors ? 'out' : ''}${grain ? 'grain' + String(grain.heaped) : ''}`;
   m.onBeforeCompile = (sh, r) => {
     before(sh, r);
     if (outdoors) {
       sh.vertexShader = 'varying vec3 vSnowW;\n' + sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n' + WORLD_POS);
       sh.fragmentShader = OUTDOORS + '\n' + sh.fragmentShader;
     }
-    sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n' + GLSL(amount, from, outdoors));
+    if (grain?.heaped) sh.fragmentShader = sh.fragmentShader.replace('#include <alphatest_fragment>', HEAP(amount, outdoors));
+    sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n' + GLSL(amount, from, outdoors, grain));
   };
   m.needsUpdate = true;
 }

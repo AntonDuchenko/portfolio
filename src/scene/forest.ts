@@ -10,25 +10,31 @@ import { scene } from './stage';
 import { pathX, surfaceY } from './terrain';
 import { brookZ, dry, waterEdge } from './brookShape';
 import { look } from '../theme/themes';
-import { foliage, LIT_FROM_ABOVE, litFromAbove, matte, MOONLIT_GREENS, repainted, tinted as tintedLeaves } from './foliage';
+import { foliage, LIT_FROM_ABOVE, leafy, litFromAbove, MOONLIT_GREENS, repainted, tinted as tintedLeaves } from './foliage';
 import { stoneParts } from './rocks';
-import { rebakeMoon } from './shadowMaps';
+import { moonStale, rebakeMoon } from './shadowMaps';
 import { addShadow, moveShadow } from './shadows';
-import { snowy } from './snow';
-import { windy } from './wind';
+import { NEEDLES, snowy } from './snow';
+import { type Sway, windy } from './wind';
 
 // The forest is finite (route 0 → GATE_Z): instances behind the camera are
 // re-placed ahead of it, never past GATE_Z + 4.
-// Draw calls: pine_a and pine_b are bark + leaves (2 each), snag and rock one each → 6.
 const SPREAD = 122, AHEAD = 190, BEHIND = 14;
+// One model for every distance: exchanged for a lighter one far away, the plants changed before the
+// visitor's eyes (review), and the light one saved only ~0.7 ms of GPU a frame. The low tier has
+// lighter models of its own, the whole way too (scripts/assets/flora.mjs). Those behind the visitor are
+// not drawn; that is looked over every RESORT m of the walk.
+const RESORT = 4;
 
-interface Placement { x: number; y: number; z: number; h: number; w: number; rx?: number; ry?: number; rz?: number }
+export interface Placement { x: number; y: number; z: number; h: number; w: number; rx?: number; ry?: number; rz?: number }
 interface Field {
   meshes: InstancedMesh[]; count: number; place: (z: number) => Placement; data: Placement[];
   /** radius at the ground of the unscaled model, m */
   foot: number;
   /** contact shadows (shadows.ts): the first patch's index, the radius per unit of scale */
   shade?: { first: number; r: number };
+  /** the crowns' colours, by the plant's number */
+  colour?: (i: number) => Color;
 }
 /** a field's contact shadow: `r` × the model's reach, `k` deep */
 interface Shade { r: number; k: number }
@@ -36,24 +42,41 @@ interface Shade { r: number; k: number }
 const dummy = new Object3D(), fields: Field[] = [];
 const mists: { sp: GlowSprite; drift: number; phase: number }[] = [];
 
-function write(f: Field, i: number) {
-  const d = f.data[i];
-  dummy.position.set(d.x, d.y, d.z); dummy.rotation.set(d.rx || 0, d.ry || 0, d.rz || 0);
-  dummy.scale.set(d.w, d.h, d.w); dummy.updateMatrix();
-  for (const m of f.meshes) m.setMatrixAt(i, dummy.matrix);
-  if (f.shade) moveShadow(f.shade.first + i, d.x, d.z, f.shade.r * d.w);
+function stand(f: Field, i: number, p: Placement) {
+  f.data[i] = p;
+  if (f.shade) moveShadow(f.shade.first + i, p.x, p.z, f.shade.r * p.w);
 }
-// The Nature kit is painted for daylight; the prototype's forest was near-black
-// (bark 0x1d1f26). Multiply the kit colours down into a cold night tone.
+
+/** lays the field out for a visitor at camZ; `whole`: those behind as well, for the shadows' bake */
+function sort(f: Field, camZ: number, whole: boolean) {
+  let n = 0;
+  f.data.forEach((d, i) => {
+    if (d.w <= 0 || (!whole && d.z > camZ + 4)) return;
+    dummy.position.set(d.x, d.y, d.z); dummy.rotation.set(d.rx || 0, d.ry || 0, d.rz || 0);
+    dummy.scale.set(d.w, d.h, d.w); dummy.updateMatrix();
+    for (const m of f.meshes) {
+      m.setMatrixAt(n, dummy.matrix);
+      if (m.instanceColor && f.colour) m.setColorAt(n, f.colour(i));
+    }
+    n++;
+  });
+  for (const m of f.meshes) {
+    m.count = n; m.instanceMatrix.needsUpdate = true;
+    if (m.instanceColor) m.instanceColor.needsUpdate = true;
+  }
+}
+// The plants are photographed in daylight (scripts/assets/flora_sheet.py); the prototype's forest
+// was near-black (bark 0x1d1f26). Multiply their colours down into a cold night tone.
 const NIGHT_TINT: Record<string, number> = {
-  Leaves_Pine: 0x879c9e, Bark_NormalTree: 0x5d5a66, Bark_DeadTree: 0x6e6e78,
-  Grass: 0x5d6b66, Leaves: 0x64787a, Mushrooms: 0x50555e
+  Leaves_Pine: 0xf6fff6, Bark_NormalTree: 0x5d5a66, Bark_DeadTree: 0x6e6e78,
+  Grass: 0x5d6b66, Leaves: 0xa4b4a4, Mushrooms: 0x50555e
 };
-// the kit's plants that sway (wind.ts): the model's height and the tip's swing, m
-const SWAY: Record<string, [number, number]> = { Leaves_Pine: [7, .07], Grass: [.8, .07], Leaves: [.8, .05] };
+// the plants that sway (wind.ts), by the model's height, m; a tree's wood goes with its needles
+const TREE: [number, Sway] = [9, { reach: .08, bough: .028 }];
+const SWAY: Record<string, [number, Sway]> = { Leaves_Pine: TREE, Bark_NormalTree: TREE, Grass: [.8, { reach: .07 }], Leaves: [.8, { reach: .05, bough: .05 }] };
 // how far leaves are lit as if they faced up (foliage.ts): by their own normals the ones
 // turned from the moon were black — grass read as spikes, boughs as paper cut-outs
-const SOFT: Record<string, number> = { Leaves_Pine: .5, Grass: .85, Leaves: .75 };
+const SOFT: Record<string, number> = { Leaves_Pine: .15, Grass: .85, Leaves: .75 };
 const tinted = new Set<Material>();
 export function night(m: Material) {
   const tint = NIGHT_TINT[m.name], recolor = look.recolor?.[m.name];   // the theme's (src/theme/themes.ts)
@@ -65,7 +88,7 @@ export function night(m: Material) {
   if (recolor) {
     m.customProgramCacheKey = () => `recolor${recolor.join()}`;
     m.onBeforeCompile = sh => {
-      sh.fragmentShader = matte(sh.fragmentShader)
+      sh.fragmentShader = leafy(sh.fragmentShader)
         .replace('#include <map_fragment>', '#include <map_fragment>\n' + repainted(...recolor))
         .replace('#include <normal_fragment_maps>', LIT_FROM_ABOVE);
     };
@@ -76,17 +99,17 @@ export function night(m: Material) {
     if (up !== undefined) {
       m.customProgramCacheKey = () => `soft${up}`;
       m.onBeforeCompile = sh => {
-        sh.fragmentShader = matte(sh.fragmentShader)
+        sh.fragmentShader = leafy(sh.fragmentShader)
           .replace('#include <map_fragment>', '#include <map_fragment>\n' + MOONLIT_GREENS)
           .replace('#include <normal_fragment_maps>', litFromAbove(up));
       };
     }
   }
-  if (SOFT[m.name] !== undefined) m.userData.shade = .7;
+  if (SOFT[m.name] !== undefined) m.userData.shade = .52;
   if (m.alphaTest > 0) m.alphaToCoverage = Q.antialias;   // cut-out edges smoothed by MSAA, not stepped
   const season = look.tint?.[m.name];
   if (season !== undefined) m.color.multiply(new Color(...season));
-  snowy(m);
+  if (m.name === 'Leaves_Pine') snowy(m, .12, false, NEEDLES); else snowy(m, .46);
   const sway = SWAY[m.name];
   if (sway) windy(m, ...sway);
 }
@@ -119,24 +142,48 @@ function field(name: string, count: number, place: (z: number, size: Size) => Pl
       if (i === 0) f.shade.first = at;
     }
   }
-  still.forEach((p, k) => { f.data[count + k] = p; write(f, count + k); });
+  still.forEach((p, k) => { stand(f, count + k, p); });
   for (const m of meshes) { m.frustumCulled = false; m.instanceMatrix.setUsage(DynamicDrawUsage); scene.add(m); }
   for (let i = 0; i < count; i++) {
     // spread over SPREAD metres from just behind the start; anything that would land
     // past GATE_Z + 4 (inside the tavern) is kept at scale 0 and never re-placed
     const z = startZ + 10 - random() * SPREAD;
-    f.data[i] = f.place(z);
-    if (z < GATE_Z + 4) f.data[i].w = f.data[i].h = 0;
-    write(f, i);
+    const p = f.place(z);
+    stand(f, i, z < GATE_Z + 4 ? { ...p, w: 0, h: 0 } : p);
   }
-  for (const m of meshes) m.instanceMatrix.needsUpdate = true;
   fields.push(f); return f;
+}
+
+/** Plants that stay where they are laid (undergrowth.ts), drawn as the trees are. `dress`: the model's
+ *  materials, null for a part left out. */
+export function standing(name: string, data: Placement[], dress: (m: Material) => Material | null, colour?: (i: number) => Color): void {
+  if (!data.length) return;
+  const meshes = instanced(parts('forest', name).flatMap(p => {
+    night(p.material);
+    const material = dress(p.material);
+    return material ? [{ ...p, material }] : [];
+  }), data.length);
+  const f: Field = { meshes, count: 0, place: () => data[0], data, foot: .35, colour };
+  for (const m of meshes) {
+    m.frustumCulled = false; m.instanceMatrix.setUsage(DynamicDrawUsage); scene.add(m);
+    if (colour && m.material.name.startsWith('Leaves')) m.setColorAt(0, colour(0));   // makes the attribute; sort() fills it
+  }
+  sort(f, startZ, true);                             // as the trees: the first frame bakes the moon's shadows
+  fields.push(f);
 }
 interface Size { reach: number; height: number }
 
-// Kit pines are bushy: at the base the crown reaches ~3.5 m from the trunk. Trunks are
-// pushed out by that reach so branch tips stay CLEAR m from the camera line.
-const CLEAR = 1.2;
+// Trunks are pushed out by their crown's reach so branch tips stay CLEAR m from the camera line.
+const CLEAR = 2;
+
+/** x of a crown of reach `r`, moved out of the yard: on the right beyond the side wing and the cart
+ *  in front of it, on the left beyond the holiday's tree (scene/xmas.ts), so that the walk's last
+ *  metres see it whole — a spruce once stood right in it */
+function offYard(x: number, z: number, r: number): number {
+  if (x > 0) return z - r < GATE_Z + 6 ? Math.max(x, WING.x1 + 2.5 + r) : x;
+  const tree = look.decor?.tree;
+  return tree && z - r < GATE_Z + 14 ? Math.min(x, tree[0] - 2 - r) : x;
+}
 
 /** The grove: trees beside and behind the tavern, which the walk's recycled trees never
  *  reach (they stop 4 m before the facade). It frames the house from the approach and
@@ -154,17 +201,26 @@ function grove(n: number, size: Size, minH: number, maxH: number, sink = 0): Pla
   return out;
 }
 
+// no two spruces of one green: bluer, yellower, darker (× the needles' colour, linear)
+const GREENS = [[1, 1, 1], [.72, .8, .82], [1.25, 1.2, .8], [.86, 1.02, 1.12], [1.12, .98, .74]].map(([r, g, b]) => new Color(r, g, b));
+/** every crown takes one of the colours in turn, all of them in `leaf` if given */
+function dye(f: Field, colours: readonly Color[], leaf?: Material) {
+  f.colour = i => colours[i * 7 % colours.length];
+  for (const m of f.meshes) if ((m.material as Material).name.startsWith('Leaves')) {
+    if (leaf) m.material = leaf;
+    m.setColorAt(0, colours[0]);                     // makes the attribute; sort() fills it
+  }
+}
+
 /** startZ — where the walk begins (it depends on the narration length). */
 export function buildForest(start: number) {
   startZ = start;
   const n = (count: number) => Math.round(count * Q.forest);
-  for (const name of ['pine_a', 'pine_b']) field(name, n(105), (z, m) => {
+  for (const name of ['pine_a', 'pine_b']) dye(field(name, n(125), (z, m) => {
     const h = rand(5, 13), s = h / m.height, r = m.reach * s;
-    let x = side() * (r + CLEAR + rand(0, 30));
-    // by the yard, right-hand crowns stay beyond the side wing and the cart in front of it
-    if (x > 0 && z - r < GATE_Z + 6) x = Math.max(x, WING.x1 + 2.5 + r);
+    const x = offYard(side() * (r + CLEAR + rand(0, 30)), z, r);
     return { x, z, y: surfaceY(x, z), h: s, w: s, ry: rand(0, 6.28), rz: rand(-.05, .05) };
-  }, m => grove(n(45), m, 7, 15), { r: .45, k: .35 });       // under the crown: the sky is half hidden
+  }, m => grove(n(55), m, 7, 15), { r: .75, k: .55 }), GREENS);   // under the crown: the sky is half hidden
   // bare snags: branches only from ~2/3 of their height, so near the path all one saw was a
   // thick bare trunk cut by the frame — a broken pole (review). A few, 10–24 m off the
   // camera line, where the whole dead silhouette shows in the mist.
@@ -176,24 +232,22 @@ export function buildForest(start: number) {
   // in one of the season's leaf colours. Laid only then — the other seasons' layout (the
   // random sequence) stays as it is.
   if (look.broadleaf) {
-    const cols = look.broadleaf.map(c => new Color(c)), leaf = foliage(parts('forest', 'oak_a').find(p => p.material.name.startsWith('Leaves'))!.material, tintedLeaves(.9, .9, .9), 3.5, [6, .12]);
+    const cols = look.broadleaf.map(c => new Color(c)), leaf = foliage(parts('forest', 'oak_a').find(p => p.material.name.startsWith('Leaves'))!.material, tintedLeaves(.46, .46, .46), 3.5, TREE);
     for (const name of ['oak_a', 'oak_b']) {
       const f = field(name, n(24), (z, m) => {
         const h = rand(6, 10), s = h / m.height, r = m.reach * s;
-        let x = side() * (r + CLEAR + rand(.5, 10));   // near the path: they are the season
-        if (x > 0 && z - r < GATE_Z + 6) x = Math.max(x, WING.x1 + 2.5 + r);
+        const x = offYard(side() * (r + CLEAR + rand(.5, 10)), z, r);   // near the path: they are the season
         return { x, z, y: surfaceY(x, z) - .05, h: s, w: s, ry: rand(0, 6.28), rz: rand(-.04, .04) };
       }, m => grove(n(5), m, 6, 10, .05), { r: .5, k: .45 });
-      for (const mesh of f.meshes) if ((mesh.material as Material).name.startsWith('Leaves')) {
-        mesh.material = leaf;
-        for (let i = 0; i < mesh.count; i++) mesh.setColorAt(i, cols[(i * 7 + name.length) % cols.length]);
-      }
+      dye(f, cols, leaf);
     }
   }
   field('rock', n(170), (z, m) => {
     const x = pathX(z) + side() * rand(1.4, 7), w = rand(.15, .5), s = w / m.reach;   // off the trodden track
     return { x, z, y: surfaceY(x, z) - w * .4, h: s * rand(.6, 1), w: s, rx: rand(-.3, .3), ry: rand(0, 6.28), rz: rand(-.3, .3) };
   }, () => [], { r: .95, k: .5 });
+  // the first render, behind the gate, bakes the moon's shadows: every tree stands by then
+  for (const f of fields) sort(f, startZ, true);
 
   for (let i = 0; i < Q.mist; i++) {
     const sp = sprite(mistTex, rand(14, 26), rand(.1, .22));
@@ -224,17 +278,15 @@ export function updateMists(dt: number, t: number, camZ: number, inside: number)
   }
 }
 
+let sortedAt = Infinity;
 export function updateForest(camZ: number) {
-  for (const f of fields) {
-    let dirty = false;
-    for (let i = 0; i < f.count; i++) {
-      if (f.data[i].z > camZ + BEHIND) {
-        const nz = camZ - AHEAD + random() * 12;
-        if (nz > GATE_Z + 4) { f.data[i] = f.place(nz); write(f, i); dirty = true; }
-      }
-    }
-    if (!dirty) continue;
-    for (const m of f.meshes) m.instanceMatrix.needsUpdate = true;
-    rebakeMoon();
+  for (const f of fields) for (let i = 0; i < f.count; i++) {
+    if (f.data[i].z <= camZ + BEHIND) continue;
+    const nz = camZ - AHEAD + random() * 12;
+    if (nz > GATE_Z + 4) { stand(f, i, f.place(nz)); rebakeMoon(); }
   }
+  const whole = moonStale();                         // this frame draws the moon's map: everything casts
+  if (!whole && Math.abs(camZ - sortedAt) < RESORT) return;
+  sortedAt = whole ? Infinity : camZ;
+  for (const f of fields) sort(f, camZ, whole);
 }

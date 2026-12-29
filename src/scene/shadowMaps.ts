@@ -124,3 +124,6 @@ export function rebakeMoon() {
   moon.shadow.needsUpdate = true;
   renderer.shadowMap.needsUpdate = true;
 }
+
+/** the next frame draws the moon's map */
+export const moonStale = () => moon.castShadow && moon.shadow.needsUpdate;

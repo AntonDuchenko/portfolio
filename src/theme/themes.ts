@@ -18,8 +18,8 @@ export interface Look {
   broadleaf?: number[];
   /** the plain bush's leaves: linear colour × the texture's brightness */
   bush?: RGB;
-  /** the flowering bush's leaves: a multiplier (sRGB) */
-  bloomLeaves?: number;
+  /** the flowering bush's leaves: a multiplier of the plain one's (linear) */
+  bloomLeaves?: RGB;
   /** extra linear multipliers on kit materials by name, after the night tint — e.g. Grass
    *  (above 1 to lighten: the night tint has darkened them) */
   tint?: Record<string, RGB>;
@@ -89,7 +89,7 @@ export const SEASON_DATA: Record<Season, ThemeData> = {
       brook: 'ice',
       falling: 260,
       fall: 'snow',
-      bush: [.05, .062, .056],                      // the few leaves left: dark, under snow
+      bush: [.13, .15, .135],                       // the few leaves left: dull, under snow
       // dead grass, bleached: the summer green under the night tint stood out of the snow
       // as black spikes
       recolor: { Grass: [.25, .21, .155] },
@@ -110,8 +110,8 @@ export const SEASON_DATA: Record<Season, ThemeData> = {
   autumn: {
     look: {
       broadleaf: AUTUMN_LEAVES,
-      bush: [.075, .04, .018],                      // rust
-      bloomLeaves: 0x3a2a1c,
+      bush: [.15, .068, .026],                      // rust
+      bloomLeaves: [.6, 1.1, 1.1],                  // not turned yet: olive
       // bracken ferns, straw grass, chrysanthemums for the summer's violet flowers
       recolor: { Leaves: [.2, .085, .028], Grass: [.17, .13, .06], Flowers: [.42, .16, .035] },
       litter: .8,

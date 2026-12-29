@@ -1,6 +1,6 @@
 import {
   AdditiveBlending, type BufferGeometry, CanvasTexture, Color, DynamicDrawUsage, ExtrudeGeometry, Group,
-  InstancedMesh, type Material, Mesh, MeshBasicMaterial, type MeshStandardMaterial, Object3D, PlaneGeometry,
+  InstancedMesh, type Intersection, type Material, Mesh, MeshBasicMaterial, type MeshStandardMaterial, Object3D, PlaneGeometry,
   Raycaster, Shape, SphereGeometry, Vector3
 } from 'three';
 import { camera } from '../camera/camera';
@@ -59,7 +59,7 @@ function rope(path: Vector3[], r: number, seed: number) {
       const roll = hash(k) * 6.283, splay = .55 + .35 * hash(k + 5);
       const out = side.clone().multiplyScalar(Math.cos(roll)).addScaledVector(up, Math.sin(roll));
       const dir = t.clone().multiplyScalar(hash(k + 9) < .5 ? 1 : -1).multiplyScalar(Math.cos(splay)).addScaledVector(out, Math.sin(splay));
-      gs.push(sprig(a.clone().lerp(b, j / n), dir, r / Math.sin(splay) * (.8 + .3 * hash(k + 3)), hash(k + 7) * 3));
+      gs.push(sprig(a.clone().lerp(b, j / n), dir, r / Math.sin(splay) * (.7 + .25 * hash(k + 3)), hash(k + 7) * 3));
     }
   }
   return gs;
@@ -102,6 +102,18 @@ function wreath(R: number, seed: number) {
 /* ── trees ───────────────────────────────────────────────────────── */
 
 const ray = new Raycaster();
+let sheet: { px: Uint8ClampedArray; w: number; h: number } | null = null;
+/** the ray went between the needles: that part of the card is not drawn */
+function cutOut(hit: Intersection): boolean {
+  const map = ((hit.object as Mesh).material as MeshStandardMaterial).map, image = map?.image as ImageBitmap | undefined;
+  if (!hit.uv || !image || !((hit.object as Mesh).material as Material).name.startsWith('Leaves')) return false;
+  if (!sheet) {
+    const c = document.createElement('canvas'); c.width = image.width / 2; c.height = image.height / 2;
+    const x = c.getContext('2d', { willReadFrequently: true })!; x.drawImage(image, 0, 0, c.width, c.height);
+    sheet = { px: x.getImageData(0, 0, c.width, c.height).data, w: c.width, h: c.height };
+  }
+  return sheet.px[(Math.floor(hit.uv.y * sheet.h) * sheet.w + Math.floor(hit.uv.x * sheet.w)) * 4 + 3] < 128;
+}
 /** `n` points on the needles of a tree (world), on a golden-angle spiral up its crown:
  *  `y0`…`y1` the crown's height on the unscaled model, `reach` its radius at the foot. */
 function onCrown(tree: Object3D, n: number, crown: { y0: number; y1: number; reach: number }, s: number) {
@@ -109,14 +121,15 @@ function onCrown(tree: Object3D, n: number, crown: { y0: number; y1: number; rea
   const foot = new Vector3().setFromMatrixPosition(tree.matrixWorld), out: Vector3[] = [], far = crown.reach * s * 1.6;
   for (let i = 0; i < n; i++) {
     const y = foot.y + (crown.y0 + (crown.y1 - crown.y0) * (i + .5) / n) * s;
+    let best: Intersection | undefined;                // the bough that stands out the most of the four
     for (let tries = 0; tries < 4; tries++) {
-      const a = i * 2.39996 + tries * .8, d = new Vector3(-Math.cos(a), 0, -Math.sin(a));
+      const a = i * 2.39996 + tries * .4, d = new Vector3(-Math.cos(a), 0, -Math.sin(a));
       ray.set(new Vector3(foot.x - d.x * far, y, foot.z - d.z * far), d); ray.far = far;
-      const hit = ray.intersectObject(tree, true)[0];
+      const hit = ray.intersectObject(tree, true).find(h => !cutOut(h));
       if (!hit || !((hit.object as Mesh).material as Material).name.startsWith('Leaves')) continue;   // a gap: the trunk
-      out.push(hit.point.addScaledVector(d, -.012));                                                  // just proud of the needles
-      break;
+      if (!best || hit.distance < best.distance) { best = hit; best.point.addScaledVector(d, -.012); }   // just proud of the needles
     }
+    if (best) out.push(best.point);
   }
   return out;
 }
@@ -131,9 +144,9 @@ function starGeometry(r: number) {
 }
 let starMat: MeshBasicMaterial | null = null;
 
-// Pine_2, measured on the model: crown from 1.2 m to its tip at 7.0 m, 2.8 m reach at its
-// foot; bulbs from 1.3 to 6.4 (off the ragged foot and the thin tip)
-const PINE = { h: 7.1, tip: 7, crown: { y0: 1.3, y1: 6.4, reach: 2.8 } };
+// a young full spruce of its own (scripts/assets/flora.py): 4.7 m to its tip, 1.35 m reach at its
+// foot; bulbs off the ragged foot and the thin tip
+const PINE = { h: 4.7, tip: 4.65, crown: { y0: .4, y1: 4.2, reach: 1.35 } };
 
 interface TreeAt {
   /** where it stands, in its parent's space */
@@ -146,7 +159,7 @@ interface TreeAt {
 }
 /** a decorated pine: bulbs on its crown, a star 8 cm into its tip */
 function decoratedTree(parent: Object3D, { x, ground, z, h, bulbs: n, warm }: TreeAt) {
-  const s = h / PINE.h, t = model('forest', 'pine_b');
+  const s = h / PINE.h, t = model('forest', 'pine_yard');
   t.scale.setScalar(s); t.position.set(x, ground - .05, z);
   if (warm) t.traverse(c => { if (c instanceof Mesh) c.material = indoors(c.material as MeshStandardMaterial); });
   parent.add(t);
@@ -164,7 +177,7 @@ function indoors(m: MeshStandardMaterial) {
   let w = warmed.get(m);
   if (!w) {
     w = m.clone();                                    // a clone drops the shader hooks (night recolour, snow)
-    w.color.setRGB(.8, .85, .8);
+    w.color.setRGB(1.5, 1.6, 1.5);
     warmed.set(m, w);
   }
   return w;

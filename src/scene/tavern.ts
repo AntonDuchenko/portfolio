@@ -14,6 +14,8 @@ import { jitter, rand } from '../random';
 import { kitMaterial, model } from './assets';
 import { snowy } from './snow';
 import { look, sound } from '../theme/themes';
+import { tinted } from './foliage';
+import { shrubLeaves } from './undergrowth';
 import { night } from './forest';
 import { kitBox } from './kitbox';
 import { fires, RescaledPointLight } from './lights';
@@ -151,6 +153,13 @@ function boxPlant(m: Material) {
   dimmed.add(m); m.color.multiplyScalar(.6);
 }
 
+let boxLeaves: Material | undefined;                  // one for all the boxes: they are batched by material
+function boxShrub(m: Material): Material {
+  if (m.name.startsWith('Leaves')) return boxLeaves ??= shrubLeaves(m, tinted(.1, .16, .075));
+  if (m.name === 'Flowers') boxPlant(m);
+  return m;
+}
+
 /* ── facade ──────────────────────────────────────────────────────── */
 export function buildFacade() {
   snowy(kitMaterial('village', 'MI_RoundTiles'), .2);   // winter: snow on the roofs (outside only: no floors)
@@ -205,6 +214,8 @@ export function buildFacade() {
     village('WindowShutters_Wide_Round_Open', s * MOD, STOREY, 0, 0, up);
   }
   village('Wall_Plaster_WoodGrid', 0, STOREY, 0, 0, up);
+  // its foot is bare plaster between two of brick: brick across it too, 6 cm proud (hard rule 1)
+  up.add(kitBox(1.98, .56, .1, { mat: 'MI_Brick', tile: 2 }, 0, STOREY + .3, .1));
   // behind its open lattice: a dimly lit attic window instead of a hole into the roof space.
   // Inside the wall's thickness (faces at +0.09 / −0.31), front side only.
   const attic = new Mesh(new PlaneGeometry(1.9, 2.9), new MeshBasicMaterial({ color: 0x6b3f1a }));
@@ -241,9 +252,9 @@ export function buildFacade() {
     // winter: fir sprigs where the flowers were (an empty box read as a missing prop)
     if (look.boxes) evergreenBox(front, { x: s * MOD, top: .93, z: .16, w: 1.5, berries: !!look.boxes.berries, seed: s });
     for (const dx of look.hide?.includes('flowers') || look.boxes ? [] : [-.48, 0, .48]) {
-      const f = model('forest', 'flowers'), k = rand(.3, .36);
-      f.traverse(c => { if (c instanceof Mesh) boxPlant(c.material as Material); });
-      f.scale.setScalar(k); f.position.set(s * MOD + dx, .93 - .03, .16); f.rotation.y = rand(0, 6.28);   // origin = its ground
+      const f = model('forest', 'bush'), k = rand(.3, .36);
+      f.traverse(c => { if (c instanceof Mesh) c.material = boxShrub(c.material as Material); });
+      f.scale.set(k * .72, k, k * .72); f.position.set(s * MOD + dx, .93 - .03, .16); f.rotation.y = rand(0, 6.28);   // origin = its ground
       front.add(f);
     }
   }
@@ -309,16 +320,6 @@ export function buildFacade() {
   return front;
 }
 
-// the kit's ivy is a bright day green; at night, half as bright (one shared copy)
-let ivy: MeshStandardMaterial | null = null;
-function shaded(o: Object3D) {
-  o.traverse(c => {
-    if (!(c instanceof Mesh)) return;
-    ivy ??= (() => { const m = (c.material as MeshStandardMaterial).clone(); m.color.multiplyScalar(.5); return m; })();
-    c.material = ivy;
-  });
-}
-
 /* The side wing (reference: the lower annex beside a jettied house): one low stone storey
    on the right, set back from the facade, with an arched door, a small lit window and a
    gabled roof whose ridge runs along the facade under the hall's eaves. Kit walls squeezed
@@ -367,9 +368,12 @@ function buildWing(front: Group) {
     const g = sprite(fireTex, 1.6, .08); g.position.set(x, 1.6, z); front.add(g);
   }
   // ivy hanging from the eaves of the wing's outer side and from the hall's storey line on
-  // the left, backs 4 cm into the stone
-  for (const v of [village('Prop_Vine1', WING.x1 + .03, WING.h - .1, zc - 1, Math.PI / 2, front),
-    village('Prop_Vine2', -TAV_HW - .03, STOREY - .2, -1.1, -Math.PI / 2, front)]) shaded(v);
+  // the left
+  for (const [x, y, z, ry, k] of [[WING.x1, WING.h - .02, zc - 1, Math.PI / 2, .85], [-TAV_HW, STOREY - .14, -1.1, -Math.PI / 2, 1]]) {
+    const vine = model('forest', 'ivy');
+    vine.traverse(c => { if (c instanceof Mesh) boxPlant(c.material as Material); });
+    vine.position.set(x, y, z); vine.rotation.y = ry; vine.scale.setScalar(k); front.add(vine);
+  }
   // a hand cart parked along the wing, shafts on the ground pointing away from the door
   village('Prop_Wagon', WING.x0 + 2.3, -.02, z0 + 1.5, -Math.PI / 2 + .08, front);
 }
