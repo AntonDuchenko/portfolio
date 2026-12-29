@@ -9,7 +9,7 @@ import { camera } from './camera/camera';
 import { advance, placeCamera, stepDue, type TimelineHooks } from './camera/timeline';
 import * as C from './config';
 import { cfg, EYE, FOG_IN, FOG_OUT, GATE_Z, SPEED, STOP_AT, T_HOLD } from './config';
-import { crossfade, layoutPane, maskDoor, posterCoversScreen } from './portal/portal';
+import { crossfade, layoutPane, maskDoor, posterCoversScreen, warmPage } from './portal/portal';
 import { loadAnimals } from './scene/animals';
 import { loadKits } from './scene/assets';
 import { buildForest, updateForest, updateMists } from './scene/forest';
@@ -97,7 +97,7 @@ el.again.addEventListener('click', () => {
   resetAudio();
   resetNarrator();
   setOnSite(false);                       // the scene always plays with sound
-  noticeGlow.intensity = 0; el.poster.style.opacity = '1'; el.site.style.opacity = '0'; el.pane.classList.remove('settled');
+  noticeGlow.intensity = 0; el.poster.style.opacity = '1'; warmPage(); el.pane.classList.remove('settled');
   setDoor(0); scrollTo(0, 0);
 });
 
@@ -140,11 +140,15 @@ function fpsGuard(raw: number) {
   }
 }
 
+let countFrame: ((seconds: number) => void) | undefined;
+if (import.meta.env.DEV) void import('./ui/fps').then(m => { countFrame = m.fpsMeter(); });
+
 function frame() {
   requestAnimationFrame(frame);
   const now = performance.now();
   const raw = (now - last) / 1000;
   const dt = Math.min(raw, .05); last = now; state.t += dt;
+  countFrame?.(raw);
   if (state.phase === 'done') return;
   fpsGuard(raw);
 
@@ -251,6 +255,7 @@ void Promise.all([loadKits(), loadAudio(), loadPatrons(), loadAnimals()]).then(a
   // draw the first frame right away — it shows through the entry gate
   renderer.render(scene, camera);
   room = hall.inside; room.visible = false;           // drawn once above, so nothing is left to upload when the door opens
+  warmPage();
   return bufs;
 }).then(bufs => {
   el.enter.disabled = false;

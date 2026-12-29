@@ -126,7 +126,9 @@ input[type=range]{width:100%;height:16px;margin:0;accent-color:#c98a3c;backgroun
 #poster .rule{width:46%;height:1px;background:#8a7146;opacity:.6}
 #poster .bounty{font-size:1.8cqh;color:#5d4726;margin:0;font-family:var(--body);
   text-align:center;line-height:1.5}
+/* shaded by a shadow, not by a gradient: for a gradient inside the paper's torn edge Chrome built a shader
+   as the nails came into view, 0.13 s of a still frame in the opening door */
 #poster .tack{position:absolute;width:2.2cqh;height:2.2cqh;border-radius:50%;
-  background:radial-gradient(circle at 35% 30%,#8c7a5c,#3a2f1c)}
+  background:#7d6c50;box-shadow:inset -.35cqh -.4cqh .7cqh #33291a}
 
 @media (max-width:620px){#tune{width:calc(100vw - 28px)}}

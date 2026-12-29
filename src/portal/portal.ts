@@ -74,15 +74,22 @@ export function maskDoor(angle: number) {
     `${r.toFixed(1)}px ${bt.toFixed(1)}px, ${l.toFixed(1)}px ${bt.toFixed(1)}px)`;
 }
 
+/* An invisible .002 (half a level of 255) keeps the page's layer drawn. Its first raster takes up to
+   0.2 s: on the first frame of the fade it stalled the flight, as the door opened it stalled the door. */
+const DRAWN = .002;
+/** Behind the gate (and as a replay starts) the page and the poster's face are drawn for the first time,
+ *  where a stall does not show. */
+export function warmPage() {
+  el.site.style.opacity = String(DRAWN);
+  for (const img of [el.portrait, el.portraitFar]) void img.decode().catch(() => { /* missing or broken: the poster goes without its face */ });
+}
+
 /** The resume only starts to show once the parchment covers the whole frame and keeps
  *  fading until the end of the flight, so it never reads as a picture swap. */
 export function crossfade(sc: number) {
   const c = coverSc();
   const x = easeInOut(Math.min(1, Math.max(0, (sc - c) / (endSc() - c))));
-  // never quite 0 once the door opens: an invisible .002 (half a level of 255) keeps the
-  // page layer drawn, so its first raster happens during the flight, not on the first
-  // frame of the fade
-  el.site.style.opacity = Math.max(x, .002).toFixed(3);
+  el.site.style.opacity = Math.max(x, DRAWN).toFixed(3);
   // Covered: from here the sheet only grows (×1.42 at most by endSc) under the fading
   // page. Re-rastering a sheet bigger than the screen every frame ran the fade at 5–8 fps
   // on a phone; as its own layer it is rastered once and scaled by the compositor. Not
