@@ -10,6 +10,7 @@ import { advance, placeCamera, stepDue, type TimelineHooks } from './camera/time
 import * as C from './config';
 import { cfg, EYE, FOG_IN, FOG_OUT, GATE_Z, SPEED, STOP_AT, T_HOLD } from './config';
 import { crossfade, layoutPane, maskDoor, posterCoversScreen } from './portal/portal';
+import { loadAnimals } from './scene/animals';
 import { loadKits } from './scene/assets';
 import { buildForest, updateForest, updateMists } from './scene/forest';
 import { buildGround } from './scene/ground';
@@ -19,6 +20,7 @@ import { buildFireflies, updateFireflies } from './scene/fireflies';
 import { buildLeaves, updateLeaves } from './scene/leaves';
 import { buildWildlife, updateWildlife } from './scene/wildlife';
 import { buildXmas, updateXmas } from './scene/xmas';
+import { HARE_ROOM, hareSpot } from './scene/hare';
 import { buildHarvest } from './scene/harvest';
 import { buildShadows } from './scene/shadows';
 import { buildShadowMaps } from './scene/shadowMaps';
@@ -210,16 +212,17 @@ addEventListener('resize', () => {
 
 // A failure here surfaces on the enter button through the unhandledrejection handler in
 // index.html (hard rule 8), so the chain is deliberately left without a catch.
-void Promise.all([loadKits(), loadAudio(), loadPatrons()]).then(async ([, bufs]) => {
+void Promise.all([loadKits(), loadAudio(), loadPatrons(), loadAnimals()]).then(async ([, bufs]) => {
   gradeBuildingKits();                                // the building's night colours, before anything is built
   // timeline inversion: the narration's length sets the walk's length
   const walkTime = buildSchedule(LINES.map((_, i) => bufs?.[voiceName(i)]?.duration ?? null));
   state.walkLen = SPEED * walkTime;
   state.startZ = STOP_AT + state.walkLen;
   buildForest(state.startZ);
-  // what is strewn along the walk keeps clear of winter's lanterns and out of the brook
-  const lamps = wayLightSpots(state.startZ), byLamps = clearOf(lamps), clear = (x: number, z: number) => byLamps(x, z) && dry(x, z, .3);
-  buildGround(state.startZ, clear);
+  // what is strewn along the walk keeps clear of winter's lanterns and the hare, and out of the brook
+  const lamps = wayLightSpots(state.startZ), byLamps = clearOf(lamps), hare = hareSpot(state.startZ);
+  const clear = (x: number, z: number) => byLamps(x, z) && dry(x, z, .3) && Math.hypot(x - hare.x, z - hare.z) > HARE_ROOM;
+  const boulders = buildGround(state.startZ, clear);
   const bushes = buildUndergrowth(state.startZ, clear);
   buildTurf(state.startZ, (x, z) => dry(x, z, .1));
   buildFireflies(state.startZ);
@@ -232,7 +235,7 @@ void Promise.all([loadKits(), loadAudio(), loadPatrons()]).then(async ([, bufs])
   buildBrook(front);                                  // the brook across the walk, its bridge and banks
   buildXmas(front);                                   // the holiday's dressing, outside and in
   buildHarvest(front, hall.inside);
-  buildOwl(); buildWildlife(state.startZ, bushes);            // who else is out tonight
+  buildOwl(); buildWildlife(state.startZ, bushes, boulders);          // who else is out tonight
   buildFrost(front, state.startZ);                    // winter: icicles, snow banks
   buildShadows();                                     // every contact shadow added above, one draw call
   // static batching: one draw call per material for the building and its props

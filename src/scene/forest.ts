@@ -25,6 +25,8 @@ const SPREAD = 122, AHEAD = 190, BEHIND = 14;
 interface Placement { x: number; y: number; z: number; h: number; w: number; rx?: number; ry?: number; rz?: number }
 interface Field {
   meshes: InstancedMesh[]; count: number; place: (z: number) => Placement; data: Placement[];
+  /** radius at the ground of the unscaled model, m */
+  foot: number;
   /** contact shadows (shadows.ts): the first patch's index, the radius per unit of scale */
   shade?: { first: number; r: number };
 }
@@ -109,7 +111,7 @@ function field(name: string, count: number, place: (z: number, size: Size) => Pl
   const size = { reach: Math.max(-b.min.x, b.max.x, -b.min.z, b.max.z), height: b.max.y };
   const still = fixed(size);
   const meshes = instanced(ps, count + still.length);
-  const f: Field = { meshes, count, place: z => name === 'rock' ? place(z, size) : ashore(place(z, size)), data: new Array<Placement>(count + still.length) };
+  const f: Field = { meshes, count, place: z => name === 'rock' ? place(z, size) : ashore(place(z, size)), data: new Array<Placement>(count + still.length), foot: name === 'rock' ? size.reach : .35 };
   if (shade) {
     f.shade = { first: -1, r: shade.r * size.reach };
     for (let i = 0; i < count + still.length; i++) {
@@ -201,6 +203,13 @@ export function buildForest(start: number) {
     sp.visible = z > GATE_Z + 4;
     scene.add(sp); mists.push({ sp, drift: rand(-.25, .25), phase: rand(0, 10) });
   }
+}
+
+/** m from a point on the ground to the nearest trunk or rock (they move: recycled along the walk) */
+export function gapAt(x: number, z: number): number {
+  let gap = Infinity;
+  for (const f of fields) for (const p of f.data) if (p.w > 0) gap = Math.min(gap, Math.hypot(p.x - x, p.z - z) - f.foot * p.w);
+  return gap;
 }
 
 export function updateMists(dt: number, t: number, camZ: number, inside: number) {

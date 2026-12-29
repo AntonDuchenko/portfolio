@@ -8,6 +8,7 @@ import { stoneParts } from './rocks';
 import { addShadow } from './shadows';
 import { scene } from './stage';
 import { pathX, surfaceY } from './terrain';
+import type { Item } from './undergrowth';
 
 /* The path's edges dressed: pebbles, rocks and short grass, following the path's meander
    (pathX). The path itself — a dark rutted track — is painted on the terrain (terrain.ts);
@@ -18,8 +19,6 @@ import { pathX, surfaceY } from './terrain';
 
 const SINK = .02;
 const groundY = (x: number, z: number) => surfaceY(x, z);
-
-interface Item { x: number; z: number; s: number; sy?: number }
 
 /** `buried`: the model's origin goes to the ground (its lower part is meant to be under it),
  *  otherwise its lowest point does */
@@ -36,8 +35,8 @@ function lay(ps: Part[], items: Item[], buried = false) {
   for (const m of meshes) { m.instanceMatrix.needsUpdate = true; m.computeBoundingSphere(); scene.add(m); }
 }
 
-/** `clear`: false where nothing may lie (winter's lantern posts) */
-export function buildGround(startZ: number, clear: (x: number, z: number) => boolean) {
+/** `clear`: false where nothing may lie (winter's lantern posts). Returns the boulders. */
+export function buildGround(startZ: number, clear: (x: number, z: number) => boolean): Item[] {
   const z0 = startZ + 12, z1 = GATE_Z + 1.4;               // the path ends at GATE_Z + 1
   const pebbles: Item[] = [], rocks: Item[] = [], slabs: Item[] = [], grass: Item[] = [];
   const len = z0 - z1, n = (per: number) => Math.round(len * per * Q.forest);
@@ -52,9 +51,10 @@ export function buildGround(startZ: number, clear: (x: number, z: number) => boo
     const z = rand(z1 + .5, z0), x = pathX(z) + side() * rand(1.2, 5);
     grass.push({ x, z, s: rand(.35, .6), sy: rand(.2, .45) });
   }
-  const free = (it: Item) => clear(it.x, it.z);
+  const free = (it: Item) => clear(it.x, it.z), boulders = [...rocks, ...slabs].filter(free);
   lay(stoneParts('pebble'), pebbles.filter(free)); lay(stoneParts('edge_rock'), rocks.filter(free), true);
   lay(stoneParts('edge_slab'), slabs.filter(free), true); lay(parts('forest', 'grass'), grass.filter(free));
   // the boulders' contact shadows (shadows.ts): about their half-sunk width
-  for (const it of [...rocks, ...slabs].filter(free)) addShadow({ x: it.x, z: it.z, rx: .58 * it.s, k: .5 });
+  for (const it of boulders) addShadow({ x: it.x, z: it.z, rx: .58 * it.s, k: .5 });
+  return boulders;
 }
