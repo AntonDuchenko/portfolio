@@ -1,4 +1,4 @@
-// Builds public/models/{forest,village,props}.glb from the Quaternius kits.
+// Builds public/models/{village,props}.glb from the Quaternius kits (the forest: flora.mjs).
 //
 //   node scripts/assets/build.mjs      (after bevel.py, if a refined model has to change)
 //
@@ -15,7 +15,7 @@ import {
   dedup, getBounds, mergeDocuments, meshopt, prune, resample, textureCompress, weld
 } from '@gltf-transform/functions';
 import { MeshoptEncoder, MeshoptSimplifier } from 'meshoptimizer';
-import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import sharp from 'sharp';
@@ -28,44 +28,14 @@ const VARIANTS = [
   { out: join(ROOT, 'public/models/low'), tex: 512, normalMaps: false }
 ];
 
-const NATURE = 'assets-src/kits/Stylized Nature MegaKit[Standard]/glTF';
 const VILLAGE = 'assets-src/kits/Medieval Village MegaKit[Standard]/Medieval Village MegaKit[Standard]/glTF';
 const PROPS = 'assets-src/kits/Fantasy Props MegaKit[Standard]/Exports/glTF';
 // timber and furniture with their edges rounded in Blender (bevel.py): geometry only, the
 // materials come from the kit's own file
 const REFINED = join(ROOT, 'assets-src/refined');
 
-/* key: { src, tris: {material: target triangles}, budget,
-   trunkOnly? (a material whose largest connected piece alone is kept) } */
+/* key: { src, tris: {material: target triangles}, budget } */
 const KITS = {
-  forest: {
-    dir: NATURE,
-    dropNormalMaps: true,          // night + fog: normal maps are invisible at forest distance
-    items: {
-      pine_a: { src: 'Pine_5', budget: 1650 },    // whole: cut to 140, the trunks by the path showed their corners
-      // Pine_2's bark is the trunk plus 14 bare branch pieces under the lowest needles
-      // (y 0.9–2.3): cut to budget they turned into long crooked sticks poking out at eye
-      // level (review) — only the trunk is kept
-      pine_b: { src: 'Pine_2', trunkOnly: 'Bark_NormalTree', tris: { Bark_NormalTree: 420, Leaves_Pine: 760 }, budget: 1200 },
-      // broadleaf trees for the seasons that colour them (src/theme/themes.ts: autumn): the
-      // bark is mostly inside the crown and is cut hard; the leaves are cards and stay whole
-      // (cut, they fused into stretched sheets, like the bushes did)
-      oak_a: { src: 'CommonTree_3', tris: { Bark_NormalTree: 520 }, budget: 2350 },
-      oak_b: { src: 'CommonTree_5', tris: { Bark_NormalTree: 520 }, budget: 1850 },
-      snag: { src: 'DeadTree_3', tris: { Bark_DeadTree: 1180 }, budget: 1200 },
-      // (the stones are made in the scene: src/scene/rocks.ts)
-      grass: { src: 'Grass_Common_Short', budget: 160 },
-      // undergrowth along the walk and around the tavern (src/scene/undergrowth.ts)
-      // bushes are hundreds of leaf cards: simplified (900 → 247) the cards fused into flat,
-      // stretched sheets that read as grey film — kept whole, a few dozen copies
-      bush: { src: 'Bush_Common', budget: 900 },
-      fern: { src: 'Fern_1', budget: 290 },
-      tallgrass: { src: 'Grass_Wispy_Tall', tris: { Grass: 300 }, budget: 320 },
-      mushroom: { src: 'Mushroom_Common', tris: { Mushrooms: 240 }, budget: 260 },
-      // flowering bushes in the undergrowth and the tavern's window boxes (tavern.ts)
-      flowers: { src: 'Bush_Common_Flowers', budget: 1368 }
-    }
-  },
   village: {
     dir: VILLAGE,
     items: Object.fromEntries([
@@ -75,8 +45,8 @@ const KITS = {
       'Window_Wide_Flat1', 'Window_Wide_Round1',
       'Roof_RoundTiles_6x14', 'Roof_Front_Brick6',
       'Prop_Chimney', 'Floor_WoodDark', 'HoleCover_Straight',
-      // the exterior (src/scene/tavern.ts): jetty brackets, shutters, vines; the side wing
-      'Roof_Support2', 'WindowShutters_Wide_Round_Open', 'Prop_Vine1', 'Prop_Vine2',
+      // the exterior (src/scene/tavern.ts): jetty brackets, shutters; the side wing
+      'Roof_Support2', 'WindowShutters_Wide_Round_Open',
       'Wall_UnevenBrick_Door_Round', 'DoorFrame_Round_Brick', 'Door_4_Round',
       'Wall_UnevenBrick_Window_Thin_Round', 'Window_Thin_Round1', 'Roof_RoundTiles_4x4', 'Roof_Front_Brick4',
       'Prop_Chimney2', 'Prop_Wagon'
@@ -125,27 +95,6 @@ function simplifyTo(prim, target) {
   prim.getIndices().setArray(pos.length / 3 > 65535 ? out : new Uint16Array(out));
 }
 
-// Keeps only the largest connected piece of a primitive (vertices joined by triangles or
-// by sharing a position — UV seams split welded vertices).
-function keepLargestPiece(prim) {
-  const pos = prim.getAttribute('POSITION'), idx = prim.getIndices().getArray(), n = pos.getCount();
-  const parent = Int32Array.from({ length: n }, (_, i) => i);
-  const find = i => { while (parent[i] !== i) i = parent[i] = parent[parent[i]]; return i; };
-  const join = (a, b) => { parent[find(a)] = find(b); };
-  const at = new Map();
-  for (let i = 0; i < n; i++) {
-    const k = pos.getElement(i, []).map(x => x.toFixed(4)).join();
-    if (at.has(k)) join(i, at.get(k)); else at.set(k, i);
-  }
-  for (let t = 0; t < idx.length; t += 3) { join(idx[t + 1], idx[t]); join(idx[t + 2], idx[t]); }
-  const size = new Map();
-  for (let t = 0; t < idx.length; t += 3) size.set(find(idx[t]), (size.get(find(idx[t])) ?? 0) + 1);
-  const main = [...size].sort((a, b) => b[1] - a[1])[0][0];
-  const out = [];
-  for (let t = 0; t < idx.length; t += 3) if (find(idx[t]) === main) out.push(idx[t], idx[t + 1], idx[t + 2]);
-  prim.getIndices().setArray(n > 65535 ? new Uint32Array(out) : new Uint16Array(out));
-}
-
 // Everything is placed by the kit's bounds (hard rules 1–3): a refined model must fill the same box.
 const BOX_TOLERANCE = .02;   // m: a rounded corner may draw in by about its bevel's width
 const sceneBounds = doc => getBounds(doc.getRoot().getDefaultScene() ?? doc.getRoot().listScenes()[0]);
@@ -179,8 +128,6 @@ async function readModel(dir, src) {
 async function loadItem(dir, key, item) {
   const doc = await readModel(dir, item.src);
   await doc.transform(weld());
-  if (item.trunkOnly) for (const mesh of doc.getRoot().listMeshes())
-    for (const prim of mesh.listPrimitives()) if (prim.getMaterial()?.getName() === item.trunkOnly) keepLargestPiece(prim);
   if (item.tris) {
     await MeshoptSimplifier.ready;
     for (const mesh of doc.getRoot().listMeshes()) for (const prim of mesh.listPrimitives()) {
@@ -220,7 +167,7 @@ async function buildKit(name, kit, v) {
     for (const a of target.getRoot().listAccessors()) if (a.getBuffer() === b) a.setBuffer(buffer);
     b.dispose();
   }
-  if (kit.dropNormalMaps || !v.normalMaps) {
+  if (!v.normalMaps) {
     for (const m of target.getRoot().listMaterials()) m.setNormalTexture(null);
   }
   await target.transform(
@@ -277,5 +224,6 @@ const CHARACTER = { src: 'assets-src/kits/Character/glTF/Viking_Male.gltf', clip
   console.log(`narrator.glb: ${CHARACTER.src}, ${tris} tris, clips ${all.narrator.clips.join(', ')}`);
 }
 
-writeFileSync(join(dirname(fileURLToPath(import.meta.url)), 'manifest.json'), JSON.stringify(all, null, 1) + '\n');
+const file = join(dirname(fileURLToPath(import.meta.url)), 'manifest.json');
+writeFileSync(file, JSON.stringify({ ...JSON.parse(readFileSync(file, 'utf8')), ...all }, null, 1) + '\n');   // the forest's part is flora.mjs's
 if (failures.length) { console.error('\nBudget exceeded:\n  ' + failures.join('\n  ')); process.exit(1); }

@@ -6,8 +6,8 @@ Raw material the build is made from. Kept in the repo, never shipped: Vite only 
 - `kits/` — Quaternius CC0 packs (glTF exports only, see `.gitignore`):
   Stylized Nature, Medieval Village, Fantasy Props, Ultimate Animated Character Pack.
   Plus two rocks and the atlas from KayKit's Forest Nature Pack (CC0, Kay Lousberg,
-  kaylousberg.itch.io/kaykit-forest — free tier; `License.txt` beside them), not used any
-  more: the stones are made in the scene (`src/scene/rocks.ts`).
+  kaylousberg.itch.io/kaykit-forest — free tier; `License.txt` beside them). Stylized Nature and
+  KayKit are not used any more: the plants and stones are ours (`flora/`).
   `npm run assets` (`scripts/assets/build.mjs`) packs them into `public/models/`; the Character pack gives
   the innkeeper on the page and the people in the hall (`scripts/assets/patrons.mjs`).
 - `refined/` — geometry of the building's and furniture's models with the edges rounded, made
@@ -15,6 +15,9 @@ Raw material the build is made from. Kept in the repo, never shipped: Vite only 
   The build takes the shape from here and the materials from the kit; it needs no Blender.
 - `animals/` — the hare and the owl (and the sheet her feathers are cut from), made from code by
   `scripts/assets/hare.py` and `owl.py` (Blender, headless). `scripts/assets/animals.mjs` packs them.
+- `flora/` — the forest, made from code (Blender, headless; the commands are in the files): the plants'
+  sheet, the ground's tiles and the bark (`scripts/assets/flora_sheet.py`), the plants cut from the sheet
+  (`flora.py`), the stones with their baked relief (`stones.py`). `scripts/assets/flora.mjs` packs them.
 - `audio/` — the original CC recordings from freesound.org (`<id>__<author>__<name>`).
   Edited and denoised copies live in `public/audio/`. The 144 MB forest field recording
   (`410357__felixblume__*`) is not committed; its processed loop is `public/audio/forest.mp3`.
