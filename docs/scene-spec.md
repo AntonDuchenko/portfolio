@@ -42,7 +42,7 @@ plain with a straight horizon. 4 static segments of 80 m, to 108 m past the faca
 The path is painted by the terrain shader, not a mesh: dark dirt, two ruts, moss along the
 middle, ragged edges, a meander `pathX(z)` (≤ 0.6 m, straight for the last 16 m) around the
 camera line. Pebbles, grass and rocks follow `pathX`, and so does the turf (`turf.ts`): thin
-curved blades from the track's ragged edge to 11 m, drawn within 34 m; none under snow. No
+curved blades from the track's ragged edge to 11 m, drawn within 34 m; none under snow (in a thaw, in its open patches). No
 stepping stones on the track: the
 kit's pale `RockPath_*` slabs read as a cartoon pavement on the dark ruts (removed on review);
 the stones are dark. All of them — field rocks, pebbles, the two boulders just off the track,
@@ -118,7 +118,8 @@ Then they looked like they floated (review), for four reasons, each fixed:
 reach + 2 m from the camera line, so branches never cross the path.
 
 Who lives here (the world was alive by ear only). Everything follows from the time and the
-camera's place, nothing draws from the layout's random stream:
+camera's place, nothing draws from the layout's random stream (on St Valentine's the owl and the
+hare are pairs, with habits of their own: `docs/themes.md`):
 - **the owl** (`owl.ts`), an eagle owl feathered card by card, sits on the bridge's left handrail, at the crown. Her head follows the
   visitor, she blinks, bows as she hoots, and at 6.6 m drops off the rail and flies up the
   path ahead of them, over the tavern's roof and out of sight behind it (the wings open halfway first, then to their full reach). The
@@ -249,11 +250,11 @@ All files in `public/audio`, MP3. Everything positional is mono.
 |---|---|---|
 | `forest.mp3` (stereo, 35 s loop) | Night bed | gain 0.55·(1−inside), lowpass 3.5 kHz — source is a tropical recording, the cut removes insects |
 | — | Wind | Synthesised pink noise, bandpass 380 Hz Q 0.55, LFO 0.06 Hz ±230 Hz, gain 0.06·gust·(1−inside) |
-| `music.mp3` (stereo, 5.3 s loop) | Tavern music | audible from 48 m, lowpass 380 Hz → 14 kHz (exponential) as doors open |
+| `music.mp3` (stereo, 5.3 s loop; St Valentine's `greensleeves.mp3`, 30.2 s) | Tavern music | audible from 48 m, lowpass 380 Hz → 14 kHz (exponential) as doors open |
 | `fire.mp3` (mono, 6 s loop) | Torch | positional, ref 1.1, rolloff 1.7, vol 0.8 — denoised, do not re-layer raw copies |
 | `fire.mp3` | Hearth | positional, playback 0.72, ref 3.2, rolloff 1.1, vol 1.4·inside |
 | `step0–5.mp3` | Footsteps | one per `floor(stride / π)`, never the same twice in a row, rate 0.92–1.08, gain 0.5–0.75, pan ±0.2 alternating |
-| `owl0–2.mp3` | Distant owls | 3 per walk, first at 9 s then every 13–22 s, gain 0.32, pan ±0.7, lowpass 2.2 kHz; the first is the owl on the bridge: gain 0.42, pan −0.12, lowpass 3.6 kHz |
+| `owl0–2.mp3` | Distant owls | 3 per walk, first at 9 s then every 13–22 s, gain 0.32, pan ±0.7, lowpass 2.2 kHz; the first is the owl on the bridge: gain 0.42, pan −0.12, lowpass 3.6 kHz (St Valentine's: a duet, his at rate 0.84 and pan +0.12, hers at 1.1 after 2.3 s) |
 | `sign0–2.mp3` | Tavern sign creak | positional at the sign, every 3.5–8 s while outside |
 | `door.mp3` | Latch + creak | positional at the door, on `open` start |
 | `whoosh.mp3` | Fly accent | on `fly` start, delayed 0.55 s (its peak at 0.48 s meets max camera speed ~1 s in) |

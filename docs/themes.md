@@ -234,6 +234,49 @@ start of the walk, with the bushes and ferns modelled leaf by leaf: summer 72 ca
 72 / 810k), autumn 78 / 4.0M (low 840k), Christmas 73 / 3.3M. GPU at 1080p on a desktop card:
 walk 1.5–2.6 ms (autumn up to 3.3), hall 1.5; low tier 0.6–0.9. `forest.glb` 3.0 MB (low 0.8 MB).
 
+**St Valentine's** (`claude/theme-valentine`, over winter; `scene/sweethearts.ts`, `scene/footprints.ts`):
+"two came before you". One trail of footprints leads along the track, a second comes out of the
+woods and joins it at the bridge, and side by side they go to the door. Everything else is theirs:
+a rose on the planks where they met, petals from there to the door, ever more of them, bows on the
+lantern posts, a heart of fir and berries on the gable, two silhouettes behind the right-hand
+window and, at that very table inside, the two of them with a rose in a mug (on a phone held
+upright that table is out of the frame: they sit at the one behind). Dark red and candlelight, no
+pink.
+
+- The thaw (`look.thaw`, 0…1): it is the last month of winter, and love is about spring. The snow
+  lies in patches with wet rims, on the track in stretches between the ruts (unbroken from the
+  first step to the door it was a strip of torn paper); more of it along the second trail, whose
+  prints were dark on dark grass and nobody saw where the two met; less on boughs and roofs, none on the bridge; grass and snowdrops come through; the brook runs free and
+  nothing falls. `look.light` warms the moon and the sky, with a low amber glow behind the tavern; the shade
+  stays neutral — warmed as well, the snow in it was a lavender sheet. Winter's own shaders with other colours and thresholds, and a noise that
+  cuts the snow into patches (`THAW_GLSL`): no second set of snow.
+- The footprints are painted by the terrain shader (no draw call, nothing to z-fight), along the
+  path as a formula of the position, out of the woods as a list of steps.
+- The animals are pairs, male and female told apart the way real ones are, not one model twice.
+  **Hares**: the doe is heavier (by 10–15 % in mountain hares, 6 % in length here) and turns brown
+  in spring about two weeks before the buck (Flux 1970), the back first — hers has begun, he is all
+  white. And it is the doe who boxes, to keep a suitor off (Holley & Greenwood, Nature 1984: brown
+  hares; Flux disputed it in 1987): from 19 m to 11 m before the visitor she is up on her hind legs at him, before that
+  they sit nose to nose (by the clock the bouts fell where nobody saw them); she runs first, he lets
+  her pass, turns about in a hop and follows a length behind (level, they were one shape with four
+  ears). **Eagle owls**: she is
+  larger and a shade darker, her tufts laid back; his stand upright. They call in a duet, he low,
+  she 2.3 s later and higher, and look at each other until the visitor is near. The poses are morph
+  targets (`boxl`, `boxr`, `upright`: +54 KB in `animals.glb` for every visitor).
+- Sound: Greensleeves on a lute instead of the tavern's tune, played by code
+  (`scripts/audio/greensleeves.mjs`: a delay line per string, seamless 30 s loop, as loud as the
+  usual one; 364 KB, +299 on the holiday only; if it fails to load, the usual tune); winter's storm down to under a half.
+
+Found on the way, in every theme: the forest's field stones did not keep off the hare, and could
+stand where it sat (`buildForest`'s `clear`; the snowdrops are settled first and keep them off too),
+and the owl turned her back within one frame as she took off: she turns about over half a second now.
+A request for the animals or the guests that stalled kept the gate shut for good: the scene now opens
+without them 6 s after the models it needs (`loadExtra`).
+
+Cost at 1080p on a desktop card: with both hares in sight 80 calls / 3.7M tris (low 937k), at the
+bridge 72 / 2.5M, at the door 62 / 1.8M; GPU 1.7–2.8 ms against plain winter's 1.6–2.5 in the same
+run, low tier 0.8–0.9 against 0.7–0.9.
+
 ## Per theme (scene first)
 
 | Theme | Scene | Sound |
@@ -241,7 +284,7 @@ walk 1.5–2.6 ms (autumn up to 3.3), hall 1.5; low tier 0.6–0.9. `forest.glb`
 | Autumn | rust and brown undergrowth, fallen leaves on the path, falling leaves, warmer mist | rustling leaves, rain, owls |
 | Winter | snow on the ground, roofs and rocks (shader: whatever faces up turns white), falling snow, bare bushes, cold mist, more chimney smoke | wind, snow crunching underfoot, crackling fire |
 | Christmas and New Year | garland on the facade, a wreath on the door, a tree in the yard, snow | distant bells, carols from the tavern |
-| Valentine's Day | to be designed | |
+| Valentine's Day | two trails of footprints, a thaw, petals, a heart on the gable, the animals in pairs | a lute, an owls' duet |
 | Spring | fresh green, more flowering bushes, petals | nightingale, a brook |
 | April Fools' | a gag: the sign upside down, a sheep at the bar… | |
 | Easter | to be designed | |
@@ -251,10 +294,11 @@ walk 1.5–2.6 ms (autumn up to 3.3), hall 1.5; low tier 0.6–0.9. `forest.glb`
 
 Assets: CC0 packs (KayKit Halloween Bits for pumpkins, the kits already used), checked at
 night in the scene before they go in. Garlands, snow, leaves: particles and shaders. Each
-theme stays within today's budget (~60 draw calls walking), measured on both tiers.
-Decor models load only for their theme. Sound: CC0/CC-BY recordings from freesound like
+theme stays near today's budget (~60 draw calls walking, 80 at most so far), measured on both
+tiers. Decor models load only for their theme (the animals' poses are in the shared file). Sound: CC0/CC-BY recordings from freesound like
 the current ones — mono, denoised (hard rules 6, 9), levelled to the forest bed; each
-theme's loop is `ambience` in `themes.ts` (optional: a missing file changes nothing). The
+theme's loop is `ambience` in `themes.ts` (optional: a missing file changes nothing), its own tune
+`music` (St Valentine's: made by code, not recorded). The
 innkeeper's voice is not touched.
 
 ## Branches and release

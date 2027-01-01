@@ -22,7 +22,7 @@ Repository:
 - `assets-src/` — raw sources, committed but never shipped: `kits/` (Quaternius glTF
   exports incl. `Character/`), `refined/` (kit models with rounded edges, made by `scripts/assets/bevel.py`), `flora/` and `animals/` (made by Blender scripts), `audio/` (original freesound recordings).
   See its README.
-- `scripts/` — build tools (`assets/`, `voice/`, `portrait/`). `docs/` — spec, prototype, voice script.
+- `scripts/` — build tools (`assets/`, `audio/` (the lute's Greensleeves, played by code), `voice/`, `portrait/`). `docs/` — spec, prototype, voice script.
 
 `src/` layout:
 
@@ -31,14 +31,14 @@ Repository:
   `kitbox` (boxes wearing kit materials), `sky` (dome: gradient, stars, moon), `terrain`
   (ground + the path painted in its shader, `pathX` meander, the windows' and the open door's light painted on it), `forest` (walk trees + the
   static grove around the tavern; broadleaf trees where a theme colours them; one model per plant at every distance: a swap was seen), `ground` (path
-  dressing), `foliage` (leaf-card materials lit from above; `leafy`: light through the leaves), `leaves` (a theme's falling leaves or snow), `snow` (snow on up-facing surfaces; `outdoors` for the materials the facade shares with the hall), `evergreen` (fir sprigs, bows, parcels: two materials), `xmas` (garland, wreath, yard tree; the hall's dressing, hidden until the door opens), `harvest` (autumn's crates, set on their supports by rays), `waylights` (winter's lantern posts along the walk, in the facade's batch), `grade` (the building kits' night colours, fading out inside), `windows` (the curtained window shader), `shadows` (every contact shadow, one mesh of patches laid over the ground), `shadowMaps` (the moon's and the lamps' cast shadows, baked once behind the gate: nothing that casts one may move; `castsNone` for what lies on the ground), `rocks` (the stones' material), `turf` (short grass along the track, near patches only), `wind` (plants sway on the audible gusts, each bough by itself; wood shares its leaves' `Sway`), `hearth` (the fire, hidden until the door opens), `frost` (winter's icicles and snow banks), `brookShape` (the brook's course: pure functions the terrain, the dressing and the water share) and `brook` (its water, humpback footbridge — the walk climbs it — and banks; ice with open windows and steam in winter, leaves in autumn), `undergrowth` (bushes,
+  dressing), `foliage` (leaf-card materials lit from above; `leafy`: light through the leaves), `leaves` (a theme's falling leaves or snow), `snow` (snow on up-facing surfaces, in patches where a theme's `thaw` melts it; `outdoors` for the materials the facade shares with the hall), `evergreen` (fir sprigs, bows, parcels: two materials), `xmas` (garland, wreath, yard tree; the hall's dressing, hidden until the door opens), `sweethearts` (St Valentine's: the rose, petals, the heart on the gable, snowdrops) and `footprints` (the couple's steps, painted by the terrain shader), `harvest` (autumn's crates, set on their supports by rays), `waylights` (winter's lantern posts along the walk, in the facade's batch), `grade` (the building kits' night colours, fading out inside), `windows` (the curtained window shader), `shadows` (every contact shadow, one mesh of patches laid over the ground), `shadowMaps` (the moon's and the lamps' cast shadows, baked once behind the gate: nothing that casts one may move; `castsNone` for what lies on the ground), `rocks` (the stones' material), `turf` (short grass along the track, near patches only), `wind` (plants sway on the audible gusts, each bough by itself; wood shares its leaves' `Sway`), `hearth` (the fire, hidden until the door opens), `frost` (winter's icicles and snow banks), `brookShape` (the brook's course: pure functions the terrain, the dressing and the water share) and `brook` (its water, humpback footbridge — the walk climbs it — and banks; ice with open windows and steam in winter, leaves in autumn), `undergrowth` (bushes,
   ferns, tall grass, mushrooms; bushes and ferns leaf by leaf, on low as cards, `standing` in `forest`), `fireflies`, `tavern` (facade with the jettied upper
   storey, the side wing on the right — `JETTY`/`WING` in `config.ts` — yard), `hall` (the
   room behind the door: timber bays, lanterns over the front tables, hearth, bar; `revealHall`), `patrons`
   (the keeper and four guests who notice the visitor; |x| > .52: the poster is DOM, always on top),
-  `animals` (the hare's and the owl's models, the light on fur and feathers), `owl` (on the bridge's rail; the first hoot is hers),
+  `animals` (the hare's and the owl's models, the light on fur and feathers), `owl` (on the bridge's rail; the first hoot is hers; on St Valentine's with her mate, who calls first),
   `hare` (its fur is grown in the shader: 22 thin shells over the skin, 10 on low; what is finer than a pixel is averaged, or the coat
-  crawls with dots from afar), `wildlife` (eyes in the bushes, moths), `post`. The animals follow from the time and the camera, so a replay
+  crawls with dots from afar; a pair on St Valentine's — male and female differ as in nature, `docs/themes.md`), `wildlife` (eyes in the bushes, moths), `post`. The animals follow from the time and the camera, so a replay
   needs no reset; whatever leaves its place is `castsNone` (a baked shadow would stay).
   Anything placed near the tavern (trees, undergrowth, terrain yard) checks `WING` too. Trees and
   bushes also keep off the holiday's yard tree and the view of it (`offYard`, `byTree`).
@@ -64,7 +64,7 @@ Repository:
   holiday, April 1; `tests/calendar.spec.ts`), `theme` (this visit's theme, overrides
   `?date=YYYY-MM-DD`, `?season=`, `?holiday=…|none`, `?fools=1|0`, `data-*` on `<html>`),
   `themes` (what each theme brings — scene and sound read it there, never the date; an
-  optional `ambience` loop per theme). Branch flow: `claude/theme-<name>` → `staging` → `main`.
+  optional `ambience` loop and `music` per theme). Branch flow: `claude/theme-<name>` → `staging` → `main`.
 - `version.ts` — stale caches after a deploy: GitHub Pages lets browsers keep every file 10
   minutes (headers cannot be set), so a visitor got the old page, or new code with old models.
   Model and sound URLs carry the build id (`asset()`, `?v=`; the id is defined in
@@ -77,7 +77,8 @@ Repository:
   `side` for placement, `jitter` for per-frame variation (flicker, sounds) so frame count
   cannot move the layout. Never use `Math.random` for layout or variation: three.js draws from it for
   every object's uuid, so the forest moved whenever the code created more objects.
-- `loaders/gltf.ts` — `GLTFLoader` with meshopt (no Draco: nothing uses it, 1.3 MB of wasm).
+- `loaders/gltf.ts` — `GLTFLoader` with meshopt (no Draco: nothing uses it, 1.3 MB of wasm). `loadExtra`: for models the
+  scene can do without (animals, guests); neither a failed nor a stalled request keeps the gate shut.
 - `scripts/assets/build.mjs` — packs the kits into `public/models/{village,props}.glb`
   (one file per kit, models as named root nodes): simplification to budget, 1K WebP
   textures, meshopt. Fails the build if a budget is exceeded. Writes `manifest.json`
@@ -132,7 +133,7 @@ Repository:
   night retune (sky, undergrowth, fireflies, grove, yard): walk 58 calls, 722k tris high /
   427k low (was 49, 539k / 333k); with the exterior rework (jetty, side wing, boards),
   whole (unsimplified) bushes with contact shadows, path rocks and 30 dead trees
-  (was 80): 61 calls, 706k / 420k; autumn theme 66 calls, 842k / 496k; winter 55, 684k / 407k; Christmas 63, 691k / 413k; after the theme polish (`docs/themes.md`) autumn 67, winter 56–57, Christmas 62 / 720k / 423k; after the scene pass summer 64 (the swinging sign +3), autumn 70, winter 61, Christmas 67; with the brook (+3: water, reeds, stones) summer 67, autumn 73, winter 64; after the shadows, rounded models and turf summer 62 calls / 1.04M tris high / 599k low, autumn 68 / 1.16M, Christmas 62 / 976k (the hall stays hidden until the door opens); with the animals and the hall's guests (+5–6 calls walking, five in the hall; the contact shadows' patches +30k tris) summer 68 / 1.08M / 626k low, autumn 74 / 1.21M, winter 63 / 1.0M, Christmas 69 / 1.02M; with the sculpted hare and owl the first 25 m (the hare's fur, until it runs off) summer 71 / 1.28M / 719k low, winter 65 / 1.17M, then as before +10k; GPU time unchanged; with our own forest, one model per plant (`docs/themes.md`) summer 72 / 3.8M / 810k low, autumn 78 / 4.0M, Christmas 73 / 3.3M, GPU 1.5–3.3 ms (low 0.6–0.9) — check FPS on a phone.
+  (was 80): 61 calls, 706k / 420k; autumn theme 66 calls, 842k / 496k; winter 55, 684k / 407k; Christmas 63, 691k / 413k; after the theme polish (`docs/themes.md`) autumn 67, winter 56–57, Christmas 62 / 720k / 423k; after the scene pass summer 64 (the swinging sign +3), autumn 70, winter 61, Christmas 67; with the brook (+3: water, reeds, stones) summer 67, autumn 73, winter 64; after the shadows, rounded models and turf summer 62 calls / 1.04M tris high / 599k low, autumn 68 / 1.16M, Christmas 62 / 976k (the hall stays hidden until the door opens); with the animals and the hall's guests (+5–6 calls walking, five in the hall; the contact shadows' patches +30k tris) summer 68 / 1.08M / 626k low, autumn 74 / 1.21M, winter 63 / 1.0M, Christmas 69 / 1.02M; with the sculpted hare and owl the first 25 m (the hare's fur, until it runs off) summer 71 / 1.28M / 719k low, winter 65 / 1.17M, then as before +10k; GPU time unchanged; with our own forest, one model per plant (`docs/themes.md`) summer 72 / 3.8M / 810k low, autumn 78 / 4.0M, Christmas 73 / 3.3M, GPU 1.5–3.3 ms (low 0.6–0.9); St Valentine's 80 / 3.7M / 937k low while its two hares are in sight — check FPS on a phone.
 - FPS guard (`app.ts`): below 28 fps in 2 s windows lowers the pixel ratio (−25 %/step,
   floor 0.5); below 12 fps at the floor lands on the site. `?noguard` for tests.
 - Dev only: `window.__tavern` exposes scene/camera/renderer/state for numeric checks.
