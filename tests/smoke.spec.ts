@@ -21,6 +21,35 @@ test('the scene opens without its people and animals', async ({ page }) => {
   await expect(page.locator('#enter')).toHaveText(/^Take the trail( \(no sound\))?$/);
 });
 
+// the holidays' dressing is built from the kits, the sheet and its own shaders: none may keep the gate shut
+test('the scene opens on St Valentine\'s', async ({ page }) => {
+  const errors = collectErrors(page);
+  await virtualClock(page);
+  const tune = page.waitForResponse(/greensleeves\.mp3/);
+  await page.goto('./?softgl&noguard&quality=low&seed=1&date=2027-02-10');
+  await expect(page.locator('html')).toHaveAttribute('data-holiday', 'valentine');
+  await expect(page.locator('#enter')).toBeEnabled({ timeout: 120_000 });
+  await expect(page.locator('#enter')).toHaveText(/^Take the trail( \(no sound\))?$/);
+  expect((await tune).ok()).toBe(true);               // its own tune is there too
+  await page.locator('#enter').click();
+  await step(page, 20);                               // what moves runs only now: the pairs, the turf
+  expect(errors()).toEqual([]);
+});
+
+// neither a model that never comes nor a holiday's tune that is missing keeps a visitor at the gate, or from the sound
+test('what the scene can do without does not hold it up', async ({ page }) => {
+  await virtualClock(page);
+  await page.route(/(animals|patrons)\.glb/, () => { /* never answered */ });
+  await page.route(/greensleeves\.mp3/, r => r.abort());
+  const usual = page.waitForResponse(/\/music\.mp3/);
+  await page.goto('./?softgl&noguard&quality=low&seed=1&date=2027-02-10');
+  await expect(page.locator('#enter')).toBeEnabled({ timeout: 120_000 });
+  expect((await usual).ok()).toBe(true);              // the tavern's own tune instead
+  await page.locator('#enter').click();
+  await step(page, 2);
+  await expect(page.locator('#gate')).toBeHidden();
+});
+
 test('the scene hands over to the page', async ({ page }) => {
   const errors = collectErrors(page);
   await virtualClock(page);

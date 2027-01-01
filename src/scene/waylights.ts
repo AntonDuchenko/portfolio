@@ -17,7 +17,7 @@ import { BROOK, brookZ, dry, waterEdge } from './brookShape';
    walker; the glass lit like the facade's, a flame and a halo in the mist (batched with the
    other glows) and a warm pool painted on the snow (terrain.ts) — no light source: every
    light is paid for by every pixel. Laid in the facade's group, so they merge into its
-   batch (no draw call of their own). Christmas ties a bow on every post. */
+   batch (no draw call of their own). Christmas and St Valentine's tie a bow on every post. */
 
 export interface Spot { x: number; z: number }
 
@@ -62,7 +62,7 @@ export function buildWayLights(front: Group, spots: readonly Spot[]) {
     const halo = sprite(fireTex, 2.4, .17); halo.position.copy(head); front.add(halo);
     addGroundLight(x, z + HEAD.z, 1.7, 1);
     addShadow({ x, z, rx: .32, k: .55 });
-    if (look.decor) ribbons.push(...bow(new Vector3(x, ground + .8, lz + POST.w / 2 + .02), 1.1));   // under the plate
+    if (look.decor || look.sweethearts) ribbons.push(...bow(new Vector3(x, ground + .8, lz + POST.w / 2 + .02), 1.1));   // under the plate
   }
   if (ribbons.length) front.add(pieces(ribbons));
 }

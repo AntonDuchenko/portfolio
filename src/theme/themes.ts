@@ -36,6 +36,10 @@ export interface Look {
   turf?: RGB;
   /** snow on the ground and on whatever faces up, 0…1 */
   snow?: number;
+  /** how far the snow has melted, 0…1 (the end of winter): the ground open in patches with the
+   *  grass up in them, the track wet mud but for its packed middle, little left on the boughs
+   *  and roofs (scene/snow.ts) */
+  thaw?: number;
   /** undergrowth left out (by model key: fern, mushroom, tallgrass, bush, flowers) */
   hide?: string[];
   /** no fireflies (winter) */
@@ -54,10 +58,17 @@ export interface Look {
   boxes?: { berries?: boolean };
   /** the harvest in the yard and on the bar (scene/harvest.ts): apples and carrots */
   harvest?: boolean;
+  /** two came before the visitor: their footprints (scene/footprints.ts), a rose on the
+   *  bridge, petals, snowdrops and a heart of fir (scene/sweethearts.ts), ribbons on the lantern
+   *  posts, a second owl and a second hare, the two behind a window and at a table in the hall */
+  sweethearts?: boolean;
   /** chimney smoke, × today's opacity */
   smoke?: number;
   /** the outside mist, linear (default: config FOG_OUT) */
   fog?: RGB;
+  /** the night's light: the moon, the sky's and the overall fill (the prototype's linear hex,
+   *  scene/lights.ts), the moon's disc and the glow low in the sky behind the tavern (linear) */
+  light?: { moon: number; sky: number; ambient: number; disc: RGB; glow: RGB };
   /** leaf colours (sRGB) for the litter and the falling leaves */
   leaves?: number[];
 }
@@ -66,8 +77,12 @@ export interface Sound {
   wind?: number;
   /** the forest bed (night insects), × today's level */
   forest?: number;
+  /** the themes' ambience loops, × their level (a holiday calms its season's) */
+  ambience?: number;
   /** footsteps from public/audio/<steps>/step0–5.mp3 instead of the gravel ones */
   steps?: string;
+  /** the tavern's music from public/audio/<music>.mp3 instead of the usual tune */
+  music?: string;
 }
 export interface ThemeData {
   look?: Look;
@@ -133,7 +148,24 @@ export const HOLIDAY_DATA: Record<Holiday, ThemeData> = {
     look: { decor: { garland: true, wreath: true, tree: [-6.3, 3.4], hall: true }, boxes: { berries: true } },
     ambience: { file: 'xmas', gain: .5 }
   },
-  valentine: {}, easter: {}, midsummer: {}, halloween: {}
+  // laid over winter (7–14 February), at its end: the snow melting, the brook open, a warmer
+  // night with the first light behind the tavern, and the storm gone. The music: Greensleeves on
+  // a lute, made by scripts/audio/greensleeves.mjs (the tune is from the 16th century, nobody's)
+  valentine: {
+    look: {
+      sweethearts: true,
+      thaw: .5,
+      brook: undefined,                             // open water again
+      falling: 0,
+      bush: [.12, .135, .07],                       // in bud
+      recolor: { Grass: [.2, .2, .085] },           // last year's straw, the first green in it
+      turf: [.076, .078, .028],
+      fog: [.06, .055, .058],
+      light: { moon: 0xccbcb0, sky: 0x494c66, ambient: 0x2b2c38, disc: [2, 1.8, 1.55], glow: [.35, .17, .075] }
+    },
+    sound: { music: 'greensleeves', wind: .8, forest: .5, ambience: .45 }
+  },
+  easter: {}, midsummer: {}, halloween: {}
 };
 
 /** the data in force for this visit: the season's, then the holiday's */

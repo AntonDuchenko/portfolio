@@ -1,4 +1,6 @@
 import { type BufferGeometry, Float32BufferAttribute, FrontSide, MeshBasicMaterial } from 'three';
+import { GATE_Z, STOREY } from '../config';
+import { look } from '../theme/themes';
 import { time } from './stage';
 
 /* The lit windows: curtains drawn back, a room glowing behind them. The kit's glass was one
@@ -10,15 +12,31 @@ import { time } from './stage';
    - the room: warm, brighter low (the fire and the candles are down there), flickering;
    - curtains: a drape on each side hanging from a pelmet, gathered by a tie-back 40 % up,
      folds bunched at the tie-back, the room's light coming through the cloth;
-   - now and then the shadow of someone crossing the room passes the gap.
+   - now and then the shadow of someone crossing the room passes the gap;
+   - St Valentine's: two sit behind the ground-floor window on the right, heads together —
+     it is their table one finds there inside (patrons.ts).
    Front side only, as before: from inside the hall the windows show the night. */
 
+const TWO = look.sweethearts ? /* glsl */`
+float sitter(vec2 p, vec2 head, float k) {
+  float h = length((p - head) / (vec2(.085, .105) * k)), body = length((p - head + vec2(0., .44 * k)) / (vec2(.14, .34) * k));
+  return 1. - smoothstep(.78, 1.12, -log(exp(-4. * h) + exp(-4. * body)) / 4.);   // a neck where they meet
+}
+float theTwo(vec2 p, vec3 w) {
+  if (w.x < 1. || w.x > 3. || w.y > ${STOREY.toFixed(2)} || w.z < ${(GATE_Z - .5).toFixed(2)}) return 0.;
+  float lean = .012 * sin(uTime * .6);
+  // either side of the mullion; her hair falls to the shoulder, which tells her from him
+  vec2 her = vec2(.625 + lean * .6, .53);
+  float hair = 1. - smoothstep(.8, 1.1, length((p - her - vec2(.022, -.07)) / vec2(.085, .135)));
+  return max(max(sitter(p, vec2(.385 + lean, .58), 1.), sitter(p, her, .92)), hair);
+}` : '';
 const GLSL = /* glsl */`
 uniform float uTime;
 varying vec2 vPane;
 varying vec3 vWinW;
 float wHash(vec3 p) { return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5453); }
 float sq(float x) { return x * x; }
+${TWO}
 vec3 windowColour(vec2 p, vec3 w) {
   vec3 cell = floor(vec3(w.x / 2., w.y / 3.12, w.z / 2.) + .5);
   float s = wHash(cell), s2 = wHash(cell + 7.1);
@@ -32,7 +50,7 @@ vec3 windowColour(vec2 p, vec3 w) {
     float body = exp(-sq((p.x - px) / .085)) * smoothstep(.05, .3, p.y) * (1. - smoothstep(.72, .86, p.y));
     float head = exp(-dot((p - vec2(px, .78)) / vec2(.07, .065), (p - vec2(px, .78)) / vec2(.07, .065)));
     room *= 1. - .55 * clamp(body + head, 0., 1.);
-  }
+  }${TWO && '\n  room *= 1. - .85 * theTwo(p, w);'}
   // curtains: the drape's inner edge, narrowest at the tie-back
   float tie = .4, open = .12 + .1 * s;
   float above = smoothstep(tie, 1., p.y), below = smoothstep(tie, 0., p.y);

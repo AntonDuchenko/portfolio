@@ -6,7 +6,7 @@ A body of soft masses (flesh.py) wearing its plumage feather by feather: each is
 card that follows the skin the way feathers lie, overlapping the next like tiles, painted from
 one sheet (feathers.py). Four parts leave for assets-src/animals/owl.glb:
   owl_body   what does not move (upright, its feet on the rail at 0)
-  owl_head   from the neck's joint (HEAD_AT) up: she turns it
+  owl_head   from the neck's joint (HEAD_AT) up: she turns it; morph target `upright` raises the tufts, as males wear them
   owl_eyes   the same origin; morph target `blink` brings the lids down
   owl_wings  both wings and the tail, folded; targets `half` (opening), `level`, `up`, `down` are the flight
 """
@@ -94,7 +94,7 @@ class Plumage:
         self.f.append((quad[None] + (np.arange(N) * R * C)[:, None, None] + self.count).reshape(-1, 3))
         self.count += N * R * C
         for k, (ps, ns) in self.poses.items():
-            q, m = poses[k]
+            q, m = poses[k] if poses else (pos, nor)
             ps.append(q.reshape(-1, 3)); ns.append(m.reshape(-1, 3))
 
     def solid(self, v, f, colour, poses=None):
@@ -103,7 +103,8 @@ class Plumage:
         self.c.append(np.broadcast_to(np.asarray(colour, float), (len(v), 3)))
         self.count += len(v)
         for k, (ps, ns) in self.poses.items():
-            ps.append(poses[k]); ns.append(normals(poses[k], f))
+            q = poses[k] if poses else v
+            ps.append(q); ns.append(normals(q, f))
 
     def mesh(self, name, origin=V(0, 0, 0)):
         cat = np.concatenate
@@ -215,7 +216,7 @@ def body():
 def head():
     ms = head_masses(); surface = Surface(ms)
     v, f = skin(BODY, ms, (-.13, .36, -.1), (.13, .64, .15), .004, 1500)
-    out = Plumage()
+    out = Plumage(('upright',))
     tone = np.broadcast_to(np.asarray((.055, .035, .02)), (len(v), 3)).copy()
     eyes = [EYE_AT * V(x, 1, 1) for x in (1, -1)]
     socket = np.minimum(*[np.linalg.norm(v - e, axis=1) for e in eyes])
@@ -280,8 +281,9 @@ def head():
         m = 14
         k = np.linspace(0, 1, m)
         root = np.stack([x * (.03 + .042 * k), .582 - .016 * k + .004 * rng.random(m), .058 - .034 * rng.random(m)], 1)
-        tip = V(x * .088, .652, .014) + (rng.random((m, 3)) - .5) * V(.016, .02, .012)      # they close into one point
-        out.cards('tuft', *lay(surface, root, row(tip - root), np.linalg.norm(tip - root, axis=1) * (.72 + .3 * rng.random(m)), .015, -.004, .0, rows=4, stand=1.), tints(m, (1.25, 1.15, 1.05), .2))
+        stray, reach = (rng.random((m, 3)) - .5) * V(.016, .02, .012), .72 + .3 * rng.random(m)
+        tuft = lambda tip: lay(surface, root, row(tip - root), np.linalg.norm(tip - root, axis=1) * reach, .015, -.004, .0, rows=4, stand=1.)
+        out.cards('tuft', *tuft(V(x * .088, .652, .014) + stray), tints(m, (1.25, 1.15, 1.05), .2), {'upright': tuft(V(x * .05, .684, .02) + stray)})   # they close into one point
         # the brow: a ridge over the eye, low at the bill and high at the ear, that makes her stern
         m = 12
         k = np.linspace(0, 1, m)

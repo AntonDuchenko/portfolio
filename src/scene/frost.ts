@@ -80,6 +80,7 @@ function banks(startZ: number) {
     for (const s of [-1, 1]) {
       const k = i * 2 + (s + 1) / 2;
       if (!dry(pathX(z) + s * 1.5, z, .6)) continue;               // no bank across the brook (the bridge)
+      if (look.thaw && Math.sin(z * .9 + s * 2) + Math.sin(z * .37) < look.thaw) continue;   // melted through: a stretch here and there
       // long, low and overlapping, so they run together into one bank (shorter ones read
       // as a row of snowballs)
       gs.push(mound(pathX(z) + s * (1.5 + .18 * hash(k + 11)), z + (hash(k + 13) - .5) * .3,

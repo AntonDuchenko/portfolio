@@ -3,6 +3,7 @@ import { camera } from '../camera/camera';
 import { cfg } from '../config';
 import { jitter } from '../random';
 import { state } from '../state';
+import { look } from '../theme/themes';
 import { fireTex, type GlowSprite, sprite } from './sprites';
 import { scene } from './stage';
 
@@ -40,10 +41,11 @@ export class RescaledPointLight extends PointLight {
 // further round: straight from the disc, 19° up, every tree would shade the whole path. It
 // casts the scene's long shadows (shadowMaps.ts). It used to shine from behind the visitor,
 // which lit everything flat; what is left of that is a dim fill from the same side.
-export const moon = new DirectionalLight(legacyColor(0x8aa4e0), 1.5 * LEGACY); moon.position.set(8, 11, -7);
-const fill = new DirectionalLight(legacyColor(0x8aa4e0), 0); fill.position.set(-6, 9, 9);
-const sky = new HemisphereLight(legacyColor(0x33477a), legacyColor(0x0b0d10), .55 * LEGACY);
-const ambient = new AmbientLight(legacyColor(0x18233d), .5 * LEGACY);
+const night = look.light ?? { moon: 0x8aa4e0, sky: 0x33477a, ambient: 0x18233d };
+export const moon = new DirectionalLight(legacyColor(night.moon), 1.5 * LEGACY); moon.position.set(8, 11, -7);
+const fill = new DirectionalLight(legacyColor(night.moon), 0); fill.position.set(-6, 9, 9);
+const sky = new HemisphereLight(legacyColor(night.sky), legacyColor(0x0b0d10), .55 * LEGACY);
+const ambient = new AmbientLight(legacyColor(night.ambient), .5 * LEGACY);
 export const warmAmb = new AmbientLight(legacyColor(0x4a2e18), 0);          // inside the tavern
 export const torch = new RescaledPointLight(0xff8c33, 24, 2); torch.setLegacy(2.8);
 

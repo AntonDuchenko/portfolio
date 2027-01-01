@@ -22,6 +22,8 @@ import { buildWildlife, updateWildlife } from './scene/wildlife';
 import { buildXmas, updateXmas } from './scene/xmas';
 import { HARE_ROOM, hareSpot } from './scene/hare';
 import { buildHarvest } from './scene/harvest';
+import { buildSweethearts, offTheSnowdrops, snowdropClumps } from './scene/sweethearts';
+import { offTheTrail } from './scene/footprints';
 import { buildShadows } from './scene/shadows';
 import { buildShadowMaps } from './scene/shadowMaps';
 import { buildFrost } from './scene/frost';
@@ -216,16 +218,20 @@ addEventListener('resize', () => {
 
 // A failure here surfaces on the enter button through the unhandledrejection handler in
 // index.html (hard rule 8), so the chain is deliberately left without a catch.
-void Promise.all([loadKits(), loadAudio(), loadPatrons(), loadAnimals()]).then(async ([, bufs]) => {
+const kits = loadKits();
+void Promise.all([kits, loadAudio(), loadPatrons(kits), loadAnimals(kits)]).then(async ([, bufs]) => {
   gradeBuildingKits();                                // the building's night colours, before anything is built
   // timeline inversion: the narration's length sets the walk's length
   const walkTime = buildSchedule(LINES.map((_, i) => bufs?.[voiceName(i)]?.duration ?? null));
   state.walkLen = SPEED * walkTime;
   state.startZ = STOP_AT + state.walkLen;
-  buildForest(state.startZ);
   // what is strewn along the walk keeps clear of winter's lanterns and the hare, and out of the brook
-  const lamps = wayLightSpots(state.startZ), byLamps = clearOf(lamps), hare = hareSpot(state.startZ);
-  const clear = (x: number, z: number) => byLamps(x, z) && dry(x, z, .3) && Math.hypot(x - hare.x, z - hare.z) > HARE_ROOM;
+  const hare = hareSpot(state.startZ), byHare = (x: number, z: number) => offTheTrail(x, z) && Math.hypot(x - hare.x, z - hare.z) > HARE_ROOM;
+  const lamps = wayLightSpots(state.startZ), byLamps = clearOf(lamps);
+  const onLand = (x: number, z: number) => byLamps(x, z) && dry(x, z, .3);
+  const clumps = snowdropClumps(state.startZ, (x, z) => onLand(x, z) && byHare(x, z)), byClumps = offTheSnowdrops(clumps);
+  const free = (x: number, z: number) => byHare(x, z) && byClumps(x, z), clear = (x: number, z: number) => onLand(x, z) && free(x, z);
+  buildForest(state.startZ, free);
   const boulders = buildGround(state.startZ, clear);
   const bushes = buildUndergrowth(state.startZ, clear);
   buildTurf(state.startZ, (x, z) => dry(x, z, .1));
@@ -239,6 +245,7 @@ void Promise.all([loadKits(), loadAudio(), loadPatrons(), loadAnimals()]).then(a
   buildBrook(front);                                  // the brook across the walk, its bridge and banks
   buildXmas(front);                                   // the holiday's dressing, outside and in
   buildHarvest(front, hall.inside);
+  buildSweethearts(front, hall.inside, clumps);
   buildOwl(); buildWildlife(state.startZ, bushes, boulders);          // who else is out tonight
   buildFrost(front, state.startZ);                    // winter: icicles, snow banks
   buildShadows();                                     // every contact shadow added above, one draw call

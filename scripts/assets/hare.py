@@ -69,6 +69,12 @@ def lope_pose(k):
 
 POSES.update({f'run{k}': lope_pose(k) for k in range(len(LOPE))})
 
+# Boxing (St Valentine's): up on the hind legs, the forepaws beating in turn. Two keys, one for
+# either paw's blow; halfway between them it stands on guard.
+REAR = dict(spine=[(.19, -.095), (.291, -.07), (.409, -.03), (.483, -.012), (.556, .016), (.54, .124)],
+            hind=[(.036, -.155), (.012, -.017)], fore=[(.405, .125), (.437, .162)], ears=.6, wide=.016)
+POSES.update(boxl=dict(REAR, lead=.06, up='L'), boxr=dict(REAR, lead=-.06, up='R'))
+
 
 def bones_of(pose, yaw=0., tip=0., ear_turn=0.):
     """yaw: the head turned to its left (rad); ear_turn: the left ear alone, swivelled"""
@@ -272,7 +278,7 @@ def main():
     carrier = Carrier(v, f, stand, flesh)
     c, length, keep = coat(v, f, stand, carrier)
     poses = {'look': bones_of('sit', yaw=1.0, tip=.06), 'ear': bones_of('sit', ear_turn=1.1), 'crouch': bones_of('crouch')}
-    poses.update({f'run{k}': bones_of(f'run{k}') for k in range(len(LOPE))})
+    poses.update({k: bones_of(k) for k in [*(f'run{i}' for i in range(len(LOPE))), 'boxl', 'boxr']})
     sit = bones_of('sit')
 
     def shaped(name, faces, colour, at, **more):

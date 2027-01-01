@@ -1,8 +1,9 @@
 import { type Bone, type Group, MeshStandardMaterial, type Object3D, Quaternion, SkinnedMesh, Vector3 } from 'three';
+import { camera } from '../camera/camera';
 import { D, FLOOR_Y } from '../config';
-import { loadGLTF } from '../loaders/gltf';
+import { loadExtra } from '../loaders/gltf';
 import { aim } from '../rig';
-import { asset } from '../version';
+import { look } from '../theme/themes';
 import { addShadow } from './shadows';
 import { prop } from './tavern';
 
@@ -20,14 +21,18 @@ import { prop } from './tavern';
 type Act = 'toast' | 'wave' | 'nod' | 'wipe';
 interface Seat {
   who: string; x: number; d: number;
-  /** turned from the door, rad (+ to the left of the frame) */
+  /** turned from the door, rad (+ to the right of the frame) */
   turn: number;
+  /** rad the head is turned further, to a companion, until the visitor is noticed; default: it wanders */
+  gaze?: number;
   act: Act;
   /** s after the door starts to open: when the head comes up */
   notices: number;
   /** m his seat, or what he stands on, is above the floor; default: SEAT_LIFT */
   lift?: number;
 }
+const SIZE = .54;                                    // the pack's people are 3.2 tall
+const SEAT_LIFT = .12;                               // m: their shoulders clear the table top
 const SEATS: readonly Seat[] = [
   { who: 'hunter', x: 2, d: 4.98, turn: -.25, act: 'toast', notices: 1.1 },
   { who: 'elder', x: -2.05, d: 11.2, turn: .15, act: 'nod', notices: 2.3 },
@@ -35,8 +40,17 @@ const SEATS: readonly Seat[] = [
   { who: 'wizard', x: 1.5, d: 11.5, turn: -.15, act: 'nod', notices: 2.1, lift: .46 },   // on the bar's own stool
   { who: 'keeper', x: -1.3, d: 12.75, turn: .1, act: 'wipe', notices: 1.9, lift: .32 }     // the counter is 1.09 high
 ];
-const SIZE = .54;                                    // the pack's people are 3.2 tall
-const SEAT_LIFT = .12;                               // m: their shoulders clear the table top
+// St Valentine's: two of them share the far end of the right front table — theirs are the shadows
+// in the window beside the door (windows.ts) — and have eyes only for each other (his face clears the door's leaf
+// 2.75 s in). A phone held upright shows of that table only her: there they sit at the one behind
+// it, and the wizard, whose hat stood on her head, takes his usual place in front.
+const UPRIGHT = camera.aspect < 1;
+export const COUPLE_D = UPRIGHT ? 9.35 : 4.95;
+const PAIR: Partial<Record<string, Partial<Seat>>> = {
+  redhead: { x: 1.42, d: COUPLE_D, turn: .6, gaze: 0, act: 'nod', notices: 3.6 },
+  hunter: { x: 2.26, d: COUPLE_D, turn: -.85, gaze: -.4, notices: 3.2 },
+  ...(UPRIGHT && { wizard: { x: 2, d: 4.98, turn: -.25, lift: SEAT_LIFT } })
+};
 
 /** a bone and the pose it was built with */
 interface Joint { bone: Bone; rest: Quaternion }
@@ -49,10 +63,8 @@ interface Person {
 const people: Person[] = [];
 let models: Object3D | null = null;
 
-/** An empty hall is no reason to keep a visitor at the gate: without the file nobody sits there. */
-export async function loadPatrons() {
-  try { models = (await loadGLTF(asset('models/patrons.glb'))).scene; } catch (err: unknown) { console.warn('patrons:', err); }
-}
+/** without the file nobody sits there */
+export async function loadPatrons(needed: Promise<unknown>) { models = await loadExtra('models/patrons.glb', needed); }
 
 const Y = new Vector3(0, 1, 0), X = new Vector3(1, 0, 0), Z = new Vector3(0, 0, 1);
 
@@ -87,7 +99,8 @@ function seatPerson(seat: Seat, material: MeshStandardMaterial): Person {
 export function buildPatrons(inside: Group): Object3D[] {
   if (!models) return [];
   const material = new MeshStandardMaterial({ vertexColors: true, roughness: .95 });
-  for (const seat of SEATS) {
+  const seats = look.sweethearts ? SEATS.map(s => ({ ...s, ...PAIR[s.who] })) : SEATS;
+  for (const seat of seats) {
     const p = seatPerson(seat, material);
     inside.add(p.root); people.push(p);
     addShadow({ x: seat.x, z: D(seat.d), rx: .42, k: .5, y: FLOOR_Y });
@@ -123,7 +136,7 @@ export function updatePatrons(t: number, doorAngle: number) {
   people.forEach(({ seat, torso, neck, head, arm }, i) => {
     const seen = smooth((since - seat.notices) / .7), own = i * 2.1;
     lay(torso, X, Math.sin(t * 1.5 + own) * .025);                                   // breath
-    lay(neck, Y, (1 - seen) * (.35 * Math.sin(t * .5 + own) + .25 * (seat.x > 0 ? 1 : -1)) - seen * seat.turn * .8);
+    lay(neck, Y, (1 - seen) * (seat.gaze === undefined ? .35 * Math.sin(t * .5 + own) + .25 * (seat.x > 0 ? 1 : -1) : seat.gaze + .05 * Math.sin(t * .5 + own)) - seen * seat.turn * .8);
     // eyes down on the mug, then up; the nod is a dip a moment later
     const nod = seat.act === 'nod' || seat.act === 'wipe' ? Math.sin(Math.PI * smooth((since - seat.notices - .8) / .8)) * .3 : 0;
     lay(head, X, (1 - seen) * .22 + nod + Math.sin(t * .9 + own) * .02);

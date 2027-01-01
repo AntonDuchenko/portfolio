@@ -4,7 +4,8 @@ import { Q } from '../quality';
 import { look } from '../theme/themes';
 import { kitMaterial } from './assets';
 import { BAND, BROOK, BROOK_GLSL, brookCut, brookValley } from './brookShape';
-import { SNOW } from './snow';
+import { TREADS_GLSL, WOODS_GLSL } from './footprints';
+import { SNOW, THAW_GLSL } from './snow';
 import { castsNone } from './shadowMaps';
 import { scene } from './stage';
 
@@ -147,7 +148,14 @@ float pathX(float z) {
   return (sin(z * .043 + 1.1) * .42 + sin(z * .117 + .3) * .18) * k;
 }
 ${BROOK_GLSL}
-${LIGHT_GLSL}`;
+${LIGHT_GLSL}
+${TREADS_GLSL}
+${WOODS_GLSL}
+${look.thaw ? THAW_GLSL : ''}
+#ifdef TREADS
+// how deep the snow is trodden at w, px: metres a pixel covers (footprints.ts)
+float trodden(vec2 w, vec2 px) { return max(treadsAlong(vec2(w.x - pathX(w.y), w.y), px), treadsFromTheWoods(w, px)); }
+#endif`;
 const PAINT_GLSL = /* glsl */`
 {
   vec2 w = vTerrW.xz;
@@ -176,13 +184,27 @@ const PAINT_GLSL = /* glsl */`
   col = mix(col, dirt * .55, wet * .75);
   // snow (the theme's, 0 = none): a blanket with a few thin patches, trodden on the track —
   // grey-white, the ruts dark where the wheels cut through to the mud; down the banks to the
-  // ice (every snowy theme freezes the brook)
+  // ice, or only to the open water's edge in a thaw
   if (uSnow > 0.) {
     float cover = uSnow * smoothstep(.25, .55, tn(w * .09 + 2.) * .7 + tn(w * .6) * .3 + .3);
     vec3 snow = uSnowCol * (.88 + .2 * tn(w * 1.7));
     vec3 trodden = mix(snow * .78, dirt * 1.3, .25 + .65 * rut);
+    #ifdef THAW
+    // melting: patches with a wet rim, none at the water; on the track mud, and between the wheels
+    // what feet have packed hard goes last, in stretches: unbroken it was a strip of torn paper
+    cover = uSnow * snowLeft(w) * (1. - wet);
+    col *= 1. - .4 * smoothstep(-.16, 0., snowDepth(w)) * (1. - onPath);
+    float worn = tn(w * vec2(1.5, .8)) * .5 + tn(w * 3.7) * .2 + tn(w * .5 + 7.) * .5 + tn(w * 11.) * .07;     // 0…1.27
+    float thick = .74 - ax * .95 - worn * .46 - .5 * smoothstep(.5, .8, tn(vec2(w.y * .34 + sx * .45, 4.7 + sx * .8))), packed = smoothstep(0., .15, thick);
+    vec3 slush = mix(snow * .62, dirt, .3 * tn(w * 9.));
+    trodden = mix(dirt * (1.15 - .35 * smoothstep(-.25, .05, thick)), slush, packed);
+    #endif
     col = mix(mix(col, snow, cover), trodden, onPath * uSnow);
   }
+  // who went before the visitor: pressed in, out of the moon's reach, blue in the snow
+  #ifdef TREADS
+  col *= mix(vec3(1.), vec3(.13, .15, .2), trodden(w, fwidth(w)));
+  #endif
   // fallen leaves (the theme's litter, 0 = none): four layers of leaf shapes, one leaf per
   // cell of a turned and scaled grid each, of many sizes and four colours; heaped in slow
   // drifts and piled along the track's edges, few on the track and dark there (trodden into
@@ -235,6 +257,14 @@ const RELIEF_GLSL = /* glsl */`
   float edge = 1.15 + tn(vec2(w.y * .45, sign(w.x - pathX(w.y)) * 7.3)) * .5;
   vec2 lean = (mix(texture2D(tTrackN, w / 2.4).xy, floorN, smoothstep(edge - .3, edge + .3, abs(w.x - pathX(w.y)))) - .5) * 2.;
   normal = normalize(normal + (viewMatrix * vec4(vec3(lean.x, 0., -lean.y) * mix(.9, .25, uSnow), 0.)).xyz);
+  // the walls of a footprint lean into it
+  #ifdef TREADS
+  vec2 px = fwidth(w), e = vec2(.012, 0.);
+  if (max(px.x, px.y) < .1) {
+    vec2 wall = vec2(trodden(w + e.xy, px) - trodden(w - e.xy, px), trodden(w + e.yx, px) - trodden(w - e.yx, px));
+    normal = normalize(normal + (viewMatrix * vec4(wall.x, 0., wall.y, 0.)).xyz * .9);
+  }
+  #endif
 }`;
 export const doorSpill = { value: 0 };
 
@@ -247,6 +277,8 @@ function tiled(t: Texture | null) {
 
 const earth = new MeshStandardMaterial({ roughness: 1 });
 if (Q.tier === 'high') earth.defines = { ...earth.defines, TILE_RELIEF: '' };
+if (TREADS_GLSL) earth.defines = { ...earth.defines, TREADS: '' };
+if (look.thaw) earth.defines = { ...earth.defines, THAW: '' };
 earth.color.setRGB(.52, .7, .7);                 // × the floor's tile: dimmed for the night, less red
 earth.onBeforeCompile = sh => {
   sh.uniforms.uGate = { value: GATE_Z };

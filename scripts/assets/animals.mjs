@@ -15,7 +15,7 @@ import sharp from 'sharp';
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '../..');
 const SRC = join(ROOT, 'assets-src/animals');
 const OUT = join(ROOT, 'public/models/animals.glb');
-const BUDGET = 900e3;                                 // bytes
+const BUDGET = 930e3;                                 // bytes; the last 50 KB are St Valentine's: two boxing poses, his tufts
 const PLUMAGE = 512;                                  // px: she is a hundred tall at her nearest
 
 const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ 'meshopt.encoder': MeshoptEncoder });

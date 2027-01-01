@@ -2,6 +2,7 @@ import { Color, type Material } from 'three';
 import { GATE_Z, JETTY, STOREY, TAV_END, TAV_HW } from '../config';
 import { Q } from '../quality';
 import { look } from '../theme/themes';
+import { LINGERS_GLSL } from './footprints';
 
 /* Snow on whatever faces up (the theme's `snow`, winter): pine boughs, rocks, roofs, bushes.
    Laid over a material's own shader edits (foliage, recolour), never instead of them: the
@@ -13,7 +14,21 @@ import { look } from '../theme/themes';
    walls, nor under the jetty (to 20 cm past its edge), whose deck keeps the door, the
    sills, the bench and the garland dry. */
 
-export const SNOW = new Color().setRGB(.26, .29, .36);   // linear, moonlit: blue-white, not paper-white
+const THAW = look.thaw ?? 0;
+// linear, moonlit: blue-white, not paper-white; melting, it is greyer and warmer
+export const SNOW = THAW ? new Color().setRGB(.265, .27, .285) : new Color().setRGB(.26, .29, .36);
+
+/** `snowLeft(w)`: where melting snow still lies on the ground at w (x, z), 0…1 — in patches, whole
+ *  ones in the hollows of a slow noise, ragged at their edges. For the theme's `thaw` only. */
+export const THAW_GLSL = /* glsl */`
+float meltHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float meltNoise(vec2 p) {
+  vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
+  return mix(mix(meltHash(i), meltHash(i + vec2(1, 0)), f.x), mix(meltHash(i + vec2(0, 1)), meltHash(i + vec2(1, 1)), f.x), f.y);
+}
+${LINGERS_GLSL}
+float snowDepth(vec2 w) { return meltNoise(w * .21 + 2.) * .6 + meltNoise(w * .8 + 5.) * .28 + meltNoise(w * 3.3) * .1 + meltNoise(w * 12.) * .03 + lingers(w) - ${THAW.toFixed(2)}; }
+float snowLeft(vec2 w) { return smoothstep(-.012, .024, snowDepth(w)); }`;
 
 const OUTDOORS = /* glsl */`
 varying vec3 vSnowW;
@@ -49,8 +64,8 @@ const LUMPS = ({ from, to, heaped }: Grain) => /* glsl */`
   float lit = mix(.3, 1., vColor.g) * mix(.55, 1.1, lump);`;
 /** before the alpha test: how thick the heap lies here, and the gaps under it closed */
 const HEAP = (amount: number, outdoors: boolean) => /* glsl */`
-float heap = smoothstep(.17, .4, textureLod(map, vMapUv, ${HEAP_LOD.toFixed(1)}).a)
-  * smoothstep(.1, .5, inverseTransformDirection(normalize(vNormal), viewMatrix).y) * ${amount.toFixed(2)}${outdoors ? ' * snowOutdoors(vSnowW)' : ''};
+float heap = smoothstep(${(.17 + THAW * .3).toFixed(2)}, ${(.4 + THAW * .3).toFixed(2)}, textureLod(map, vMapUv, ${HEAP_LOD.toFixed(1)}).a)
+  * smoothstep(${(.1 + THAW * .7).toFixed(2)}, ${(.5 + THAW * .7).toFixed(2)}, inverseTransformDirection(normalize(vNormal), viewMatrix).y) * ${amount.toFixed(2)}${outdoors ? ' * snowOutdoors(vSnowW)' : ''};
 diffuseColor.a = max(diffuseColor.a, heap);
 #include <alphatest_fragment>`;
 
@@ -61,6 +76,7 @@ const GLSL = (amount: number, from: number, outdoors: boolean, grain?: Grain) =>
     smoothstep(${from.toFixed(2)}, ${(from + .35).toFixed(2)}, snowUp) * ${amount.toFixed(2)}${outdoors ? ' * snowOutdoors(vSnowW)' : ''}${grain ? ' * lump' : ''} * float(gl_FrontFacing));
 }`;
 
+const MELTED = .8;                                    // a full thaw leaves the slopes this much (of the cosine) barer
 const done = new WeakSet<Material>();
 /** `from`: the cosine of the steepest slope that holds snow (0.5 = 60°; roofs hold it
  *  steeper — their tiles are cut in steps); `grain`: a card of the forest's sheet */
@@ -68,6 +84,7 @@ export function snowy(m: Material, from = .5, outdoors = false, grain?: Grain): 
   const amount = look.snow ?? 0;
   if (!amount || done.has(m)) return;
   done.add(m);
+  from += THAW * MELTED;
   const before = m.onBeforeCompile.bind(m), key = m.customProgramCacheKey.bind(m);
   m.customProgramCacheKey = () => key() + `|snow${amount}${from}${outdoors ? 'out' : ''}${grain ? 'grain' + String(grain.heaped) : ''}`;
   m.onBeforeCompile = (sh, r) => {

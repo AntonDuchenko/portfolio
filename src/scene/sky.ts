@@ -1,5 +1,6 @@
 import { BackSide, Color, Mesh, ShaderMaterial, SphereGeometry, Vector3 } from 'three';
 import { camera } from '../camera/camera';
+import { look } from '../theme/themes';
 import { fog, scene } from './stage';
 
 /* The night sky: one sphere around the camera, drawn first and at the far plane, so every
@@ -10,7 +11,9 @@ import { fog, scene } from './stage';
    - stars: one hashed point per lit cell of a 3D grid on the view direction, twinkling;
    - moon: a crisp disc with soft maria and a cool halo, in a fixed direction ahead-right of
      the walk (it moves with the camera, as a moon does);
-   - now and then a shooting star. One draw call. */
+   - now and then a shooting star;
+   - the theme's glow low in the sky behind the tavern (St Valentine's: the first light).
+   One draw call. */
 
 // ahead and to the right: the carried torch glows top-left, the two must not overlap
 export const MOON_DIR = new Vector3(60, 62, -170).normalize();
@@ -24,7 +27,7 @@ void main() {
 }`;
 
 const fragmentShader = /* glsl */`
-uniform vec3 uHorizon, uZenith, uMoonDir, uMoon;
+uniform vec3 uHorizon, uZenith, uMoonDir, uMoon, uGlow;
 uniform float uTime, uNight;
 varying vec3 vDir;
 float hash(vec3 p) { p = fract(p * .3183099 + .1); p *= 17.; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
@@ -37,6 +40,7 @@ void main() {
   vec3 d = normalize(vDir);
   float h = d.y;
   vec3 col = mix(uHorizon, uZenith, smoothstep(-.02, .5, h));
+  col += uGlow * exp(-max(h, 0.) * 6.) * pow(max(0., -d.z), 3.) * uNight;
   // stars: fade out towards the misty horizon
   vec3 g = d * 230., cell = floor(g), f = fract(g) - .5;
   float r = hash(cell);
@@ -81,7 +85,8 @@ const material = new ShaderMaterial({
     uHorizon, uTime, uNight,
     uZenith: { value: new Color().setRGB(.0035, .006, .016) },
     uMoonDir: { value: MOON_DIR },
-    uMoon: { value: new Color().setRGB(1.7, 1.8, 2.1) }
+    uMoon: { value: new Color().setRGB(...(look.light?.disc ?? [1.7, 1.8, 2.1])) },
+    uGlow: { value: new Color().setRGB(...(look.light?.glow ?? [0, 0, 0])) }
   },
   vertexShader, fragmentShader, side: BackSide, depthWrite: false, fog: false
 });

@@ -212,8 +212,8 @@ function dye(f: Field, colours: readonly Color[], leaf?: Material) {
   }
 }
 
-/** startZ — where the walk begins (it depends on the narration length). */
-export function buildForest(start: number) {
+/** startZ — where the walk begins (it depends on the narration length); `clear`: false where no stone may lie. */
+export function buildForest(start: number, clear: (x: number, z: number) => boolean) {
   startZ = start;
   const n = (count: number) => Math.round(count * Q.forest);
   for (const name of ['pine_a', 'pine_b']) dye(field(name, n(125), (z, m) => {
@@ -243,7 +243,7 @@ export function buildForest(start: number) {
     }
   }
   field('rock', n(170), (z, m) => {
-    const x = pathX(z) + side() * rand(1.4, 7), w = rand(.15, .5), s = w / m.reach;   // off the trodden track
+    const x = pathX(z) + side() * rand(1.4, 7), w = rand(.15, .5), s = clear(x, z) ? w / m.reach : 0;   // off the trodden track
     return { x, z, y: surfaceY(x, z) - w * .4, h: s * rand(.6, 1), w: s, rx: rand(-.3, .3), ry: rand(0, 6.28), rz: rand(-.3, .3) };
   }, () => [], { r: .95, k: .5 });
   // the first render, behind the gate, bakes the moon's shadows: every tree stands by then

@@ -2,7 +2,7 @@ import { Object3D, PositionalAudio } from 'three';
 import { GATE_Z, MAX_ANGLE } from '../config';
 import { jitter } from '../random';
 import { torch } from '../scene/lights';
-import { owlCalls } from '../scene/owl';
+import { ANSWERS, owlCalls } from '../scene/owl';
 import { scene } from '../scene/stage';
 import { DOOR_POS, HEARTH_POS, SIGN_POS } from '../scene/tavern';
 import { state } from '../state';
@@ -31,14 +31,26 @@ const SOUNDS: Sound[] = ['forest', 'music', 'fire', 'door', 'whoosh', 'paper',
 
 const LOAD_TIMEOUT = 12000;
 
+/** the file a sound comes from: the season's footsteps (winter: snow) replace the gravel ones,
+ *  a holiday's tune the tavern's */
+function themed(name: Sound): string {
+  if (sound.steps && name.startsWith('step')) return `${sound.steps}/${name}`;
+  return name === 'music' ? sound.music ?? name : name;
+}
+
+/** a theme's own file that fails gives way to the usual one: it must not silence the scene */
+function load(name: Sound): Promise<AudioBuffer> {
+  const own = themed(name);
+  return own === name ? fetchDecode(name) : fetchDecode(own).catch((e: unknown) => { console.warn(`audio: ${own} —`, e); return fetchDecode(name); });
+}
+
 /** Audio never blocks entry (hard rule 7): resolves with null on timeout or any failure. */
 export function loadAudio(): Promise<Buffers | null> {
   return new Promise(done => {
     let settled = false;
     const finish = (v: Buffers | null) => { if (settled) return; settled = true; clearTimeout(timer); done(v); };
     const timer = setTimeout(() => { console.warn('audio: timeout'); finish(null); }, LOAD_TIMEOUT);
-    // the season's footsteps (winter: snow) replace the gravel ones, same names
-    Promise.all(SOUNDS.map(k => fetchDecode(sound.steps && k.startsWith('step') ? `${sound.steps}/${k}` : k)))
+    Promise.all(SOUNDS.map(load))
       .then(list => { const o = {} as Buffers; SOUNDS.forEach((k, i) => o[k] = list[i]); finish(o); })
       .catch((e: unknown) => { console.warn('audio: failed to load —', e); finish(null); });
   });
@@ -144,8 +156,10 @@ function startAmbience() {
   }
 }
 
+const ON_BRIDGE = { gain: .42, lowpass: 3600 };        // an owl one sees
+
 /* ── script events ───────────────────────────────────────────────── */
-let stepLeft = false, lastStepIdx = -1, nextSign = 4, nextOwl = 9, owlsLeft = 3;
+let stepLeft = false, lastStepIdx = -1, nextSign = 4, nextOwl = 9, owlsLeft = 3, answerAt = Infinity;
 
 export function sfxStep() {
   // the index is drawn even without audio, like in the prototype
@@ -186,7 +200,7 @@ export function updateAudio(dt: number, camZ: number) {
   // forest and wind die out inside
   beds.forest.g.gain.value = .55 * (sound.forest ?? 1) * out * mix.forest;
   beds.forest.f.frequency.value = forestCut;
-  for (const a of ambience) a.g.gain.value = a.gain * out * mix.forest;
+  for (const a of ambience) a.g.gain.value = a.gain * (sound.ambience ?? 1) * out * mix.forest;
   const gust = .55 + .45 * Math.sin(t * .13) * Math.sin(t * .041);
   beds.wind.gain.value = .06 * (sound.wind ?? 1) * gust * out * mix.wind;
   // music: muffled from ~48 m, the door opens it up fully
@@ -213,14 +227,19 @@ export function updateAudio(dt: number, camZ: number) {
     nextOwl -= dt;
     if (nextOwl <= 0) {
       owlsLeft--; nextOwl = 13 + jitter() * 9;
-      // the first is the one on the bridge (scene/owl.ts), ahead and a little to the left
-      const seen = owlsLeft === 2 && owlCalls(t);
-      oneShot(B[`owl${2 - owlsLeft}`], seen ? { gain: .42, pan: -.12, lowpass: 3600 } : { gain: .32, pan: (jitter() * 2 - 1) * .7, lowpass: 2200 });
+      // the first is the one on the bridge (scene/owl.ts), ahead and a little to the left; of two,
+      // he calls from the right, deeper, and she answers him
+      const seen = owlsLeft === 2 ? owlCalls(t) : 0, call = B[`owl${2 - owlsLeft}`];
+      if (seen > 1) { oneShot(call, { ...ON_BRIDGE, pan: .12, rate: .84 }); answerAt = t + ANSWERS; }
+      else if (seen) oneShot(call, { ...ON_BRIDGE, pan: -.12 });
+      else oneShot(call, { gain: .32, pan: (jitter() * 2 - 1) * .7, lowpass: 2200 });
     }
+    // by the walk's clock, not scheduled with his call: after a skip it came as the door opened
+    if (t >= answerAt) { oneShot(B.owl0, { ...ON_BRIDGE, pan: -.12, rate: 1.1 }); answerAt = Infinity; }
   }
 }
 
 export function resetAudio() {
-  nextSign = 4; nextOwl = 9; owlsLeft = 3; lastStepIdx = -1;
+  nextSign = 4; nextOwl = 9; owlsLeft = 3; answerAt = Infinity; lastStepIdx = -1;
   if (snd?.door.isPlaying) snd.door.stop();
 }

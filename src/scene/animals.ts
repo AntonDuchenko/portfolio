@@ -1,16 +1,13 @@
 import { BufferAttribute, type BufferGeometry, Mesh, type MeshStandardMaterial, type Object3D, type Texture, Vector3 } from 'three';
-import { loadGLTF } from '../loaders/gltf';
-import { asset } from '../version';
+import { loadExtra } from '../loaders/gltf';
 
 /* The hare's and the owl's bodies (sculpted in Blender: scripts/assets/hare.py, owl.py) and what
    their coats share: how light falls on fur and feathers. Every pose is a morph target. */
 
 let models: Object3D | null = null;
 
-/** No animals are no reason to keep a visitor at the gate: without the file nobody is out. */
-export async function loadAnimals() {
-  try { models = (await loadGLTF(asset('models/animals.glb'))).scene; } catch (err: unknown) { console.warn('animals:', err); }
-}
+/** without the file nobody is out */
+export async function loadAnimals(needed: Promise<unknown>) { models = await loadExtra('models/animals.glb', needed); }
 
 /** A part by its name in Blender, in metres (the file stores it quantized, and the fur's length
  *  is in metres), or null when the file did not load. */
