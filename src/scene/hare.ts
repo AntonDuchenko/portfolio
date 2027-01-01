@@ -21,7 +21,7 @@ import type { Item } from './undergrowth';
    place (Holley & Greenwood 1984, brown hares). */
 
 /** m of open ground round it (app.ts keeps the stones and plants out) */
-export const HARE_ROOM = look.sweethearts ? 1.4 : 1.1;
+const HARE_ROOM = look.sweethearts ? 1.4 : 1.1, SIGHT = 5;
 const HARE_AT = 25;                                 // m into the walk
 const NOTICES = look.sweethearts ? 11 : 17, BOLTS = 9;   // m between it and the visitor (the pair is busy with each other)
 const SITS = -1.75, SIZE = 1.12;                    // rad: side-on to the visitor; a big one
@@ -135,6 +135,16 @@ interface Seat {
 interface Hare extends Seat { root: Group; poses: number[]; patch: number }
 const hares: Hare[] = [];
 let pose: Record<string, number> = {}, boulders: readonly Item[] = [], bolted = -1, heading = 0;
+
+/** false where a stone or a flower would stand in the hare, or in spring, when there is a nest to see,
+ *  within SIGHT m before it on the visitor's line of sight */
+export function offTheHare(startZ: number): (x: number, z: number) => boolean {
+  const at = hareSpot(startZ), sight = look.blossom ? SIGHT : 0;
+  return (x, z) => {
+    const s = Math.min(Math.max(z - at.z, 0), sight);   // the line leaves it towards the track, a metre in 6
+    return Math.hypot(x - at.x + s / 6, z - at.z - s) > HARE_ROOM;
+  };
+}
 
 /** where it sits (the pair: the middle between them) */
 export function hareSpot(startZ: number) { const z = startZ - HARE_AT; return { x: pathX(z) + 1.6, z }; }

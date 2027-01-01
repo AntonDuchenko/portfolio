@@ -12,7 +12,7 @@ import type { Item } from './undergrowth';
 /* Whoever else is out at night:
    - a hare at the edge of the track (hare.ts);
    - eyes in the bushes, in pairs, blinking; they watch from afar and shut when one comes near;
-   - moths round the two lanterns at the door (none in winter).
+   - moths round the two lanterns at the door (none where there are no fireflies: winter, spring).
    Glows go into the sprite batches. All of it follows from the time and
    where the visitor is, so a replay needs no reset; no draw from the layout's random stream. */
 

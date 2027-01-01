@@ -124,9 +124,12 @@ vec3 windowLight(vec2 p) {
     + lampLight(p);
   return vec3(1., .48, .17) * k;
 }`;
+/** petals lie three times smaller than leaves, and rounder */
+export const LITTER_FINE = look.fall === 'petals' ? 3 : 1;
 const PATH_GLSL = /* glsl */`
 varying vec3 vTerrW;
 uniform float uGate, uLitter, uSnow;
+const float FINE = ${LITTER_FINE.toFixed(1)};
 uniform sampler2D tFloor, tTrack;
 #ifdef TILE_RELIEF
 uniform sampler2D tFloorN, tTrackN;
@@ -214,18 +217,18 @@ const PAINT_GLSL = /* glsl */`
     float heap = smoothstep(.3, .75, tn(w * .13 + 4.) * .7 + tn(w * .5 + 1.) * .3);
     float e = (ax - edge - .25) / .6, piled = exp(-e * e) * step(uGate, w.y);
     float keep = uLitter * clamp(.2 + .85 * heap + .45 * piled, 0., 1.) * mix(1., .25 - .2 * rut, onPath);
-    float sharp = 1. - smoothstep(.012, .03, length(fwidth(w)));      // metres per pixel
+    float sharp = 1. - smoothstep(.012, .03, length(fwidth(w)) * FINE);      // metres per pixel
     vec3 avg = (uLeafA + uLeafB + uLeafC + uLeafD) * .2;
     col = mix(col, avg * mix(1., .6, onPath), keep * .6 * (1. - sharp));
     for (int L = 0; L < 4; L++) {
       if (sharp <= 0.) break;
-      float fl = float(L), ang = fl * 1.7 + .4, sc = 2.6 + fl * .6;
+      float fl = float(L), ang = fl * 1.7 + .4, sc = (2.6 + fl * .6) * FINE;
       vec2 r = mat2(cos(ang), sin(ang), -sin(ang), cos(ang)) * w;
       vec2 q = r * sc + fl * vec2(.37, .61), cell = floor(q), f = fract(q) - .5;
       if (th(cell + 7.) > keep) continue;
       vec2 c = vec2(th(cell + 1.), th(cell + 2.)) * .24 - .12;
       float a = th(cell + 3.) * 6.283, s = sin(a), k = cos(a), size = .45 + .9 * th(cell + 4.);
-      float aspect = .14 + .1 * th(cell + 6.);
+      float aspect = (.14 + .1 * th(cell + 6.)) * (FINE > 1. ? 1.7 : 1.);
       vec2 d = (f - c) / size; d = vec2(k * d.x + s * d.y, -s * d.x + k * d.y);
       // broad near its stalk and drawn to a point, toothed, a midrib down its length
       float len = clamp(d.x / .72 + .5, 0., 1.);

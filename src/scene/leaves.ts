@@ -11,8 +11,8 @@ import { castsNone } from './shadowMaps';
 import { scene } from './stage';
 import { pathX, surfaceY } from './terrain';
 
-/* Falling leaves or snow (the theme's `falling` and `fall`): small leaf cards drifting down
-   around the walk, swaying and tumbling, in the season's leaf colours — or snowflakes, soft
+/* Falling leaves, petals or snow (the theme's `falling` and `fall`): small leaf cards drifting down
+   around the walk, swaying and tumbling, in the season's leaf colours, petals smaller and slower — or snowflakes, soft
    round cards turned to the camera, falling straighter and a little faster. They live in a band that moves
    with the camera (26 m ahead to 2 m behind), so a few dozen fill the whole walk. One draw
    call; the motion is a function of time and each leaf's own constants, like the fireflies'. */
@@ -38,6 +38,17 @@ function leafTexture() {
   return new CanvasTexture(c);
 }
 
+/** a cherry's: broad, notched at its tip, rose towards the stalk */
+function petalTexture() {
+  const c = document.createElement('canvas'); c.width = c.height = 64;
+  const x = c.getContext('2d')!, g = x.createLinearGradient(0, 4, 0, 60);
+  g.addColorStop(0, '#fff'); g.addColorStop(.6, '#e8dcdc'); g.addColorStop(1, '#a87880');
+  x.fillStyle = g;
+  x.beginPath(); x.moveTo(32, 60);
+  x.bezierCurveTo(6, 46, 2, 14, 25, 5); x.lineTo(32, 13); x.lineTo(39, 5); x.bezierCurveTo(62, 14, 58, 46, 32, 60); x.fill();
+  return new CanvasTexture(c);
+}
+
 interface Leaf { x: number; z: number; y: number; fall: number; sway: number; spin: number; ph: number; size: number }
 let mesh: InstancedMesh | null = null, snow = false;
 const leaves: Leaf[] = [], o = new Object3D();
@@ -46,16 +57,18 @@ export function buildLeaves() {
   const n = Math.round((look.falling ?? 0) * Q.forest);
   snow = look.fall === 'snow';
   if (!n || (!snow && !look.leaves)) return;
+  const petals = look.fall === 'petals';
   const mat = snow
     ? new MeshBasicMaterial({ map: flakeTexture(), transparent: true, depthWrite: false, color: new Color().setRGB(.55, .6, .7) })
-    : new MeshStandardMaterial({ map: leafTexture(), alphaTest: .5, side: DoubleSide, roughness: 1 });
-  mesh = new InstancedMesh(new PlaneGeometry(snow ? .06 : .11, snow ? .06 : .11), mat, n);
+    : new MeshStandardMaterial({ map: petals ? petalTexture() : leafTexture(), alphaTest: .5, side: DoubleSide, roughness: 1 });
+  const wide = snow ? .06 : petals ? .028 : .11;
+  mesh = new InstancedMesh(new PlaneGeometry(wide, wide), mat, n);
   mesh.instanceMatrix.setUsage(DynamicDrawUsage);
   mesh.frustumCulled = false; castsNone(mesh);
-  const cols = (look.leaves ?? []).map(c => new Color(c).multiplyScalar(.5));   // night: half the day colour
+  const cols = (look.leaves ?? []).map(c => new Color(c).multiplyScalar(petals ? .3 : .5));   // night: half the day colour; white outshone the moon
   for (let i = 0; i < n; i++) {
     leaves.push({
-      x: rand(-9, 9), z: rand(0, BAND), y: rand(0, HIGH), fall: snow ? rand(.55, .95) : rand(.35, .7),
+      x: rand(-9, 9), z: rand(0, BAND), y: rand(0, HIGH), fall: snow ? rand(.55, .95) : rand(.35, .7) * (petals ? .7 : 1),
       sway: rand(.4, 1), spin: rand(1, 3), ph: rand(0, 6.28), size: snow ? rand(.6, 1.4) : 1
     });
     if (!snow) mesh.setColorAt(i, cols[i % cols.length]);

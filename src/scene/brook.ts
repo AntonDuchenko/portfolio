@@ -15,7 +15,7 @@ import { MOON_DIR } from './sky';
 import { SNOW } from './snow';
 import { type GlowSprite, mistTex, sprite } from './sprites';
 import { scene, time } from './stage';
-import { surfaceY } from './terrain';
+import { LITTER_FINE, surfaceY } from './terrain';
 
 /* The brook (its course: brookShape.ts) — the water, the footbridge that carries the path
    over it, and its banks.
@@ -23,7 +23,7 @@ import { surfaceY } from './terrain';
    The water: one ribbon along the course, its edges sunk under the banks. A lit material,
    dark and glossy, its normal rippled by noise flowing downstream; it reflects the misty
    sky by Fresnel (bright at a glance along it, dark straight down) and the moon as a
-   glittering path. Autumn floats the season's leaves on it. Winter freezes it over, as a
+   glittering path. Autumn floats the season's leaves on it, spring its petals. Winter freezes it over, as a
    brook freezes: open water only where the current is quickest (under the bridge, below two
    stones in riffles), a white lip where the ice ends, a rim of clear dark ice round the
    opening and patches swept bare, snow on the rest; steam rising off the open water.
@@ -73,7 +73,7 @@ diffuseColor.rgb = mix(ice, vec3(.005, .008, .012), water);
 float leaf = 0.;
 if (uLeaves > 0.) for (int L = 0; L < 2; L++) {
   float fl = float(L);
-  vec2 r = vec2(vBrook.x - flow * (.85 + .1 * fl), vBrook.y * 1.3) * (2.4 + fl * .9) + fl * 5.3;
+  vec2 r = vec2(vBrook.x - flow * (.85 + .1 * fl), vBrook.y * 1.3) * (2.4 + fl * .9) * ${LITTER_FINE.toFixed(1)} + fl * 5.3;
   vec2 cell = floor(r), f = fract(r) - .5;
   if (bh(cell) > .32) continue;
   float a = bh(cell + 1.) * 6.283 + uWaterTime * (.2 + .3 * bh(cell + 2.)), s = sin(a), k = cos(a);

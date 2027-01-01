@@ -10,7 +10,7 @@ import { MeshoptEncoder } from 'meshoptimizer';
 import { readFileSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import sharp from 'sharp';
+import { webp } from './webp.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url)), ROOT = join(HERE, '../..'), SRC = join(ROOT, 'assets-src/flora');
 // the low tier (src/quality.ts): half the textures' size, no normal maps, the plants' lighter models
@@ -28,24 +28,6 @@ const DRESS = {
   Grass: { twoSided: true }, Mushrooms: {}, stone: { map: 'stone', normal: true }
 };
 
-/** Colour and alpha are scaled apart: together sharp multiplies one by the other, and the colour
- *  under the cut-out parts, which the edges are mipmapped with, is lost. */
-async function webp(name, scale, quality) {
-  const { data, info } = await sharp(join(SRC, `${name}.png`)).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
-  const px = Math.round(info.width * scale), n = info.width * info.height;
-  const plane = async at => {                          // three equal channels: a lone one comes back as any number of them
-    const one = Buffer.alloc(n * 3);
-    for (let i = 0; i < n; i++) for (let k = 0; k < 3; k++) one[i * 3 + k] = data[i * 4 + at(k)];
-    const out = await sharp(one, { raw: { width: info.width, height: info.height, channels: 3 } }).resize(px).raw().toBuffer({ resolveWithObject: true });
-    if (out.info.channels !== 3) throw new Error(`${name}: ${out.info.channels} channels after the resize`);
-    return out.data;
-  };
-  const rgb = await plane(k => k), alpha = name === 'sheet' ? await plane(() => 3) : null, channels = alpha ? 4 : 3;
-  const out = Buffer.alloc(px * px * channels);
-  for (let i = 0; i < px * px; i++) for (let k = 0; k < channels; k++) out[i * channels + k] = k < 3 ? rgb[i * 3 + k] : alpha[i * 3];
-  return sharp(out, { raw: { width: px, height: px, channels } }).webp({ quality, alphaQuality: 85, exact: true, effort: 6 }).toBuffer();
-}
-
 const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ 'meshopt.encoder': MeshoptEncoder });
 const failures = [], manifest = {};
 for (const v of VARIANTS) {
@@ -57,7 +39,7 @@ for (const v of VARIANTS) {
   for (const a of root.listAccessors()) a.setBuffer(buffer);
   spare.dispose();
   doc.createExtension(EXTTextureWebP).setRequired(true);
-  const texture = async (name, quality, share = 1) => doc.createTexture(name).setMimeType('image/webp').setImage(await webp(name, v.scale * share, quality));
+  const texture = async (name, quality, share = 1) => doc.createTexture(name).setMimeType('image/webp').setImage(await webp(join(SRC, `${name}.png`), { scale: v.scale * share, quality, alpha: name === 'sheet' }));
   const maps = { sheet: await texture('sheet', 80), bark: await texture('bark', 80), stone: await texture('stone', 78) }, materials = {};
   const relief = v.normals ? { sheet: await texture('sheet_n', 82, .5), stone: await texture('stone_n', 82) } : {};   // the sheet's: twigs, not needles
   for (const [name, { map, normal, colour, twoSided }] of Object.entries(DRESS)) {

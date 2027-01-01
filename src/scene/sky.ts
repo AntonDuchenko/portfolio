@@ -83,7 +83,7 @@ const uHorizon = { value: new Color() }, uTime = { value: 0 }, uNight = { value:
 const material = new ShaderMaterial({
   uniforms: {
     uHorizon, uTime, uNight,
-    uZenith: { value: new Color().setRGB(.0035, .006, .016) },
+    uZenith: { value: new Color().setRGB(...(look.light?.zenith ?? [.0035, .006, .016])) },
     uMoonDir: { value: MOON_DIR },
     uMoon: { value: new Color().setRGB(...(look.light?.disc ?? [1.7, 1.8, 2.1])) },
     uGlow: { value: new Color().setRGB(...(look.light?.glow ?? [0, 0, 0])) }

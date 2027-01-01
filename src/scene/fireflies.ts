@@ -15,7 +15,7 @@ interface Fly { sp: GlowSprite; x: number; y: number; z: number; a: number; b: n
 const flies: Fly[] = [];
 
 export function buildFireflies(startZ: number) {
-  if (look.noFireflies) return;                     // not in this season (winter)
+  if (look.noFireflies) return;                     // not in this season (winter, spring)
   const n = Math.round(80 * Q.forest);
   for (let i = 0; i < n; i++) {
     // a quarter of them in the tavern's yard, the rest along the walk, off the camera line

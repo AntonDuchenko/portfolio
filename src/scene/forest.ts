@@ -1,16 +1,16 @@
 import {
-  Color, DynamicDrawUsage, type InstancedMesh, type Material, MeshStandardMaterial, NormalBlending, Object3D
+  Color, DynamicDrawUsage, type InstancedMesh, type Material, MeshStandardMaterial, NormalBlending, Object3D, type Vector3
 } from 'three';
 import { GATE_Z, TAV_END, TAV_HW, WING } from '../config';
 import { Q } from '../quality';
 import { rand, random, side } from '../random';
-import { bounds, instanced, parts } from './assets';
+import { bounds, has, instanced, type Part, plantParts } from './assets';
 import { type GlowSprite, mistTex, sprite } from './sprites';
 import { scene } from './stage';
 import { pathX, surfaceY } from './terrain';
 import { brookZ, dry, waterEdge } from './brookShape';
 import { look } from '../theme/themes';
-import { foliage, LIT_FROM_ABOVE, leafy, litFromAbove, MOONLIT_GREENS, repainted, tinted as tintedLeaves } from './foliage';
+import { BLOSSOM_EDGE, foliage, LIT_FROM_ABOVE, leafy, litFromAbove, MOONLIT_GREENS, repainted, tinted as tintedLeaves } from './foliage';
 import { stoneParts } from './rocks';
 import { moonStale, rebakeMoon } from './shadowMaps';
 import { addShadow, moveShadow } from './shadows';
@@ -40,7 +40,7 @@ interface Field {
 interface Shade { r: number; k: number }
 
 const dummy = new Object3D(), fields: Field[] = [];
-const mists: { sp: GlowSprite; drift: number; phase: number }[] = [];
+const mists: { sp: GlowSprite; drift: number; phase: number; home: Vector3 }[] = [];
 
 function stand(f: Field, i: number, p: Placement) {
   f.data[i] = p;
@@ -128,7 +128,7 @@ function ashore(p: Placement): Placement {
  *  around the tavern) in the same draw call. */
 function field(name: string, count: number, place: (z: number, size: Size) => Placement,
   fixed: (size: Size) => Placement[] = () => [], shade?: Shade) {
-  const ps = name === 'rock' ? stoneParts(name) : parts('forest', name), b = bounds(ps);
+  const ps = name === 'rock' ? stoneParts(name) : plantParts(name), b = bounds(ps);
   ps.forEach(p => night(p.material));
   // horizontal reach from the trunk and height of the unscaled model
   const size = { reach: Math.max(-b.min.x, b.max.x, -b.min.z, b.max.z), height: b.max.y };
@@ -158,7 +158,7 @@ function field(name: string, count: number, place: (z: number, size: Size) => Pl
  *  materials, null for a part left out. */
 export function standing(name: string, data: Placement[], dress: (m: Material) => Material | null, colour?: (i: number) => Color): void {
   if (!data.length) return;
-  const meshes = instanced(parts('forest', name).flatMap(p => {
+  const meshes = instanced(plantParts(name).flatMap(p => {
     night(p.material);
     const material = dress(p.material);
     return material ? [{ ...p, material }] : [];
@@ -177,18 +177,18 @@ interface Size { reach: number; height: number }
 const CLEAR = 2;
 
 /** x of a crown of reach `r`, moved out of the yard: on the right beyond the side wing and the cart
- *  in front of it, on the left beyond the holiday's tree (scene/xmas.ts), so that the walk's last
+ *  in front of it, on the left beyond the holiday's tree (xmas.ts, easter.ts), so that the walk's last
  *  metres see it whole — a spruce once stood right in it */
 function offYard(x: number, z: number, r: number): number {
   if (x > 0) return z - r < GATE_Z + 6 ? Math.max(x, WING.x1 + 2.5 + r) : x;
-  const tree = look.decor?.tree;
+  const tree = look.yardTree;
   return tree && z - r < GATE_Z + 14 ? Math.min(x, tree[0] - 2 - r) : x;
 }
 
 /** The grove: trees beside and behind the tavern, which the walk's recycled trees never
  *  reach (they stop 4 m before the facade). It frames the house from the approach and
  *  closes the view behind its roof; the yard and the facade's line of sight stay clear. */
-function grove(n: number, size: Size, minH: number, maxH: number, sink = 0): Placement[] {
+function grove(n: number, size: Size, minH: number, maxH: number, sink = 0, crowns: readonly Crown[] = []): Placement[] {
   const out: Placement[] = [];
   for (let tries = 0; out.length < n && tries < n * 40; tries++) {
     const x = rand(-45, 45), z = rand(GATE_Z - 50, GATE_Z + 10);
@@ -196,6 +196,7 @@ function grove(n: number, size: Size, minH: number, maxH: number, sink = 0): Pla
     const hw = x > 0 ? WING.x1 + 2 : TAV_HW + 3;                       // the side wing on the right
     if (Math.abs(x) < hw + reach && z > TAV_END - 3 - reach && z < GATE_Z + 4 + reach) continue;
     if (z > GATE_Z - 2 && Math.abs(x) < 7 + reach) continue;          // the approach sees the facade
+    if (!apart(crowns, x, z, reach)) continue;
     out.push({ x, z, y: surfaceY(x, z) - sink, h: s, w: s, ry: rand(0, 6.28), rz: rand(-.05, .05) });
   }
   return out;
@@ -212,36 +213,73 @@ function dye(f: Field, colours: readonly Color[], leaf?: Material) {
   }
 }
 
+const crownOf = (ps: readonly Part[]): Material => {
+  const crown = ps.find(p => p.material.name.startsWith('Leaves'));
+  if (!crown) throw new Error('a broadleaf tree without leaves');
+  return crown.material;
+};
+/** the blossom was photographed in daylight */
+const BLOOM = .8;
+
+/** a crown's middle and its reach, m */
+interface Crown { x: number; z: number; r: number }
+/** Spring only: grown into each other, a cherry and an oak read as one green tree with white patches, and
+ *  a spruce stuck out of a cherry's top. How near two trunks may stand, × their reaches together */
+const ROOM = .6, TRIES = 16;
+const apart = (crowns: readonly Crown[], x: number, z: number, r: number) =>
+  crowns.every(c => Math.hypot(x - c.x, z - c.z) > ROOM * (r + c.r));
+/** cherries that stand by the track whatever the seed, the crown's edge CLEAR from it: a phone held
+ *  upright sees little else. m into the walk, side */
+const ALWAYS = { cherry_a: [[15, -1], [46, -1]], cherry_b: [[29, 1], [62, 1]] } as const, ALWAYS_H = 7;
+function always(name: string): (Placement & Crown)[] {
+  if (name !== 'cherry_a' && name !== 'cherry_b') return [];
+  const b = bounds(plantParts(name)), s = ALWAYS_H / b.max.y, r = b.max.x * s;
+  return ALWAYS[name].map(([into, hand]) => {
+    const z = startZ - into, x = pathX(z) + hand * (r + CLEAR);
+    return { ...ashore({ x, z, y: surfaceY(x, z) - .05, h: s, w: s, ry: into }), r };
+  });
+}
+
 /** startZ — where the walk begins (it depends on the narration length); `clear`: false where no stone may lie. */
 export function buildForest(start: number, clear: (x: number, z: number) => boolean) {
   startZ = start;
   const n = (count: number) => Math.round(count * Q.forest);
+  const bloom = look.blossom && has('spring') ? look.blossom : null;
+  const crowns: Crown[] = bloom ? [...always('cherry_a'), ...always('cherry_b')] : [], cherries = [...crowns];
+  /** remembers a crown; one with no room left is not drawn */
+  const stands = (p: Placement, r: number, among: readonly Crown[]): Placement => {
+    if (!apart(among, p.x, p.z, r)) return { ...p, w: 0, h: 0 };
+    crowns.push({ x: p.x, z: p.z, r }); return p;
+  };
   for (const name of ['pine_a', 'pine_b']) dye(field(name, n(125), (z, m) => {
     const h = rand(5, 13), s = h / m.height, r = m.reach * s;
     const x = offYard(side() * (r + CLEAR + rand(0, 30)), z, r);
-    return { x, z, y: surfaceY(x, z), h: s, w: s, ry: rand(0, 6.28), rz: rand(-.05, .05) };
-  }, m => grove(n(55), m, 7, 15), { r: .75, k: .55 }), GREENS);   // under the crown: the sky is half hidden
+    return stands({ x, z, y: surfaceY(x, z), h: s, w: s, ry: rand(0, 6.28), rz: rand(-.05, .05) }, r, cherries);
+  }, m => grove(n(55), m, 7, 15).map(p => stands(p, m.reach * p.w, [])), { r: .75, k: .55 }), GREENS);   // under the crown: the sky is half hidden
   // bare snags: branches only from ~2/3 of their height, so near the path all one saw was a
   // thick bare trunk cut by the frame — a broken pole (review). A few, 10–24 m off the
   // camera line, where the whole dead silhouette shows in the mist.
   field('snag', n(30), (z, m) => {
     const x = side() * rand(10, 24), s = rand(6, 12) / m.height;
-    return { x, z, y: surfaceY(x, z) - .1, h: s, w: s, ry: rand(0, 6.28), rz: rand(-.07, .07) };
-  }, m => grove(n(20), m, 7, 13, .1), { r: .3, k: .35 });
-  // broadleaf trees, where the season colours them (autumn): among the pines, each crown
-  // in one of the season's leaf colours. Laid only then — the other seasons' layout (the
+    return stands({ x, z, y: surfaceY(x, z) - .1, h: s, w: s, ry: rand(0, 6.28), rz: rand(-.07, .07) }, m.reach * s, cherries);
+  }, m => grove(n(20), m, 7, 13, .1).map(p => stands(p, m.reach * p.w, [])), { r: .3, k: .35 });
+  // broadleaf trees, where the season colours them (autumn) or has them in bloom (spring): among the
+  // pines, each crown in one of the season's colours. Laid only then — the other seasons' layout (the
   // random sequence) stays as it is.
-  if (look.broadleaf) {
-    const cols = look.broadleaf.map(c => new Color(c)), leaf = foliage(parts('forest', 'oak_a').find(p => p.material.name.startsWith('Leaves'))!.material, tintedLeaves(.46, .46, .46), 3.5, TREE);
-    for (const name of ['oak_a', 'oak_b']) {
-      const f = field(name, n(24), (z, m) => {
-        const h = rand(6, 10), s = h / m.height, r = m.reach * s;
-        const x = offYard(side() * (r + CLEAR + rand(.5, 10)), z, r);   // near the path: they are the season
-        return { x, z, y: surfaceY(x, z) - .05, h: s, w: s, ry: rand(0, 6.28), rz: rand(-.04, .04) };
-      }, m => grove(n(5), m, 6, 10, .05), { r: .5, k: .45 });
-      dye(f, cols, leaf);
+  const crowned = (names: readonly string[], count: number, colours: readonly number[], recolor: string, edgeOn?: number) => {
+    const leaf = foliage(crownOf(plantParts(names[0])), recolor, 3.5, TREE, edgeOn);
+    for (const name of names) {
+      const f = field(name, n(count), (z, m) => {
+        const h = rand(6, 10), s = h / m.height, r = m.reach * s, spot = () => offYard(side() * (r + CLEAR + rand(.5, 10)), z, r);   // near the path: they are the season
+        let x = spot();
+        for (let i = 1; bloom && i < TRIES && !apart(crowns, x, z, r); i++) x = spot();
+        return stands({ x, z, y: surfaceY(x, z) - .05, h: s, w: s, ry: rand(0, 6.28), rz: rand(-.04, .04) }, r, bloom ? crowns : []);
+      }, m => [...bloom ? always(name) : [], ...grove(n(5), m, 6, 10, .05, bloom ? crowns : []).map(p => stands(p, m.reach * p.w, []))], { r: .5, k: .45 });
+      dye(f, colours.map(c => new Color(c)), leaf);
     }
-  }
+  };
+  if (bloom) crowned(['cherry_a', 'cherry_b'], 24, bloom, `diffuseColor.rgb *= ${BLOOM.toFixed(2)};`, BLOSSOM_EDGE);
+  if (look.broadleaf) crowned(bloom ? ['oak_b'] : ['oak_a', 'oak_b'], bloom ? 12 : 24, look.broadleaf, tintedLeaves(.46, .46, .46));
   field('rock', n(170), (z, m) => {
     const x = pathX(z) + side() * rand(1.4, 7), w = rand(.15, .5), s = clear(x, z) ? w / m.reach : 0;   // off the trodden track
     return { x, z, y: surfaceY(x, z) - w * .4, h: s * rand(.6, 1), w: s, rx: rand(-.3, .3), ry: rand(0, 6.28), rz: rand(-.3, .3) };
@@ -255,7 +293,7 @@ export function buildForest(start: number, clear: (x: number, z: number) => bool
     const z = startZ + 10 - random() * SPREAD;
     sp.position.set(rand(-16, 16), rand(.3, 1.6), z);
     sp.visible = z > GATE_Z + 4;
-    scene.add(sp); mists.push({ sp, drift: rand(-.25, .25), phase: rand(0, 10) });
+    scene.add(sp); mists.push({ sp, drift: rand(-.25, .25), phase: rand(0, 10), home: sp.position.clone() });
   }
 }
 
@@ -266,7 +304,10 @@ export function gapAt(x: number, z: number): number {
   return gap;
 }
 
+let mistsAt = Infinity;
 export function updateMists(dt: number, t: number, camZ: number, inside: number) {
+  if (camZ > mistsAt) for (const { sp, home } of mists) { sp.position.copy(home); sp.visible = home.z > GATE_Z + 4; }   // a replay: back where the walk begins
+  mistsAt = camZ;
   for (const m of mists) {
     m.sp.position.x += m.drift * dt;
     m.sp.position.y = 1 + Math.sin(t * .25 + m.phase) * .35;

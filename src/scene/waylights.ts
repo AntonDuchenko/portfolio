@@ -10,7 +10,7 @@ import { lightUp, prop } from './tavern';
 import { addGroundLight, pathX, surfaceY } from './terrain';
 import { BROOK, brookZ, dry, waterEdge } from './brookShape';
 
-/* Lanterns along the walk (the theme's `wayLights`: winter, which has no fireflies). Without
+/* Lanterns along the walk (the theme's `wayLights`: winter and spring, which have no fireflies). Without
    them the walk had nothing warm between the torch and the tavern's windows — the night
    look leads the eye to the door with warm points. A tall post at the path's edge every
    ~10 m, on alternating sides, carrying the kit's wall lantern on its face towards the

@@ -29,7 +29,8 @@ const SOUNDS: Sound[] = ['forest', 'music', 'fire', 'door', 'whoosh', 'paper',
   'owl0', 'owl1', 'owl2', 'sign0', 'sign1', 'sign2',
   ...voiceLines.lines.map((_, i) => voiceName(i))];
 
-const LOAD_TIMEOUT = 12000;
+/** ms; a theme's own file gets half, the other half is the usual one's */
+const LOAD_TIMEOUT = 12000, OWN_TIMEOUT = LOAD_TIMEOUT / 2;
 
 /** the file a sound comes from: the season's footsteps (winter: snow) replace the gravel ones,
  *  a holiday's tune the tavern's */
@@ -38,10 +39,10 @@ function themed(name: Sound): string {
   return name === 'music' ? sound.music ?? name : name;
 }
 
-/** a theme's own file that fails gives way to the usual one: it must not silence the scene */
+/** a theme's own file that fails or stalls gives way to the usual one: it must not silence the scene */
 function load(name: Sound): Promise<AudioBuffer> {
   const own = themed(name);
-  return own === name ? fetchDecode(name) : fetchDecode(own).catch((e: unknown) => { console.warn(`audio: ${own} —`, e); return fetchDecode(name); });
+  return own === name ? fetchDecode(name) : fetchDecode(own, AbortSignal.timeout(OWN_TIMEOUT)).catch((e: unknown) => { console.warn(`audio: ${own} —`, e); return fetchDecode(name); });
 }
 
 /** Audio never blocks entry (hard rule 7): resolves with null on timeout or any failure. */
@@ -144,12 +145,12 @@ function startBrook() {
   }).catch((e: unknown) => console.warn('audio: brook —', e));
 }
 
-/* The theme's ambience (src/theme/themes.ts): extra loops for the season and the holiday,
+/* The theme's ambience (src/theme/themes.ts): extra loops for the season and the holiday, and its birds,
    fetched on their own after the rest — optional: a missing or failed file leaves the
    scene as it is (hard rule 7). They follow the forest bed: outside only. */
 const ambience: { g: GainNode; gain: number }[] = [];
 function startAmbience() {
-  for (const a of active.map(d => d.ambience).filter(a => a !== undefined)) {
+  for (const a of [...active.map(d => d.ambience), sound.birds].filter(a => a !== undefined)) {
     fetchDecode(a.file)
       .then(buf => { ambience.push({ g: bed(buf, 20000).g, gain: a.gain }); })
       .catch((e: unknown) => console.warn('audio: theme ambience —', e));

@@ -7,6 +7,7 @@ import { D, FLOOR_Y, GATE_Z, JETTY } from '../config';
 import { look } from '../theme/themes';
 import { BRIDGE, BROOK, deckY } from './brookShape';
 import { berries, hash, paint, pieces, sprig, sprigs } from './evergreen';
+import type { Clump } from './flowers';
 import { COUPLE_D } from './patrons';
 import { castsNone } from './shadowMaps';
 import { addShadow } from './shadows';
@@ -93,25 +94,6 @@ function trail(): BufferGeometry[] {
     return placed(g, new Vector3(x, surfaceY(x, z) + .012, z), flat);
   });
 }
-
-interface Clump { x: number; z: number; k: number }
-/** where the snowdrops grow: in families in the track's verge. Settled before the forest and the
- *  stones are laid, which keep off them (`offTheSnowdrops`): bells hung on a boulder's face.
- *  `clear`: false where nothing may grow (the lantern posts, the hares, the water) */
-export function snowdropClumps(startZ: number, clear: (x: number, z: number) => boolean): Clump[] {
-  if (!look.sweethearts) return [];
-  const out: Clump[] = [];
-  for (let z = startZ - 3, i = 0; z > GATE_Z + 3; z -= 1.6 + 2.6 * hash(i * 3 + 300), i++) {
-    const side = hash(i * 3 + 301) < .5 ? -1 : 1, cx = pathX(z) + side * (1.45 + 1.3 * hash(i * 3 + 302)), family = 2 + Math.floor(hash(i + 400) * 4);
-    for (let j = 0; j < family; j++) {
-      const k = i * 31 + j * 11 + 500, x = cx + (hash(k) - .5) * .7, zz = z + (hash(k + 1) - .5) * .7;
-      if (clear(x, zz)) out.push({ x, z: zz, k });
-    }
-  }
-  return out;
-}
-const STONE_ROOM = .6;                               // m: half the widest stone (0.5 m) and a hand
-export const offTheSnowdrops = (clumps: readonly Clump[]) => (x: number, z: number): boolean => clumps.every(c => Math.hypot(x - c.x, z - c.z) > STONE_ROOM);
 
 /** a heart R m from its middle to its sides, in the xy plane, as a point and the way along it */
 function onHeart(a: number, R: number) {

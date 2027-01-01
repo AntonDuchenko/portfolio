@@ -1,19 +1,19 @@
-/* The tavern's music for St Valentine's: Greensleeves (16th century, public domain) on a lute,
-   played by code — plucked strings (a delay line each, after Karplus and Strong), a wooden body, a small room. No recording is
-   used, so there is nothing to license.
+/* The tavern's music for the holidays, on a lute played by code — plucked strings (a delay line each, after
+   Karplus and Strong), a wooden body, a small room. No recording is used, so there is nothing to license; the
+   tunes are nobody's: Greensleeves (16th century, St Valentine's) and Sumer is icumen in (England, mid-13th century,
+   Easter), a round and the oldest piece in six parts that we know, played as its manuscript asks: the second voice
+   begins when the first has come to its cross, over two more that repeat the ground.
 
-     node scripts/audio/greensleeves.mjs        → public/audio/greensleeves.mp3 (needs ffmpeg)
+     node scripts/audio/lute.mjs greensleeves|sumer        → public/audio/<tune>.mp3 (needs ffmpeg)
 
    A seamless loop: the piece is rendered round a circle, so the last notes ring into the first bar.
    Levelled to the usual tune (music.mp3, −15.2 LUFS). */
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
-const RATE = 44100, EIGHTH = .315, BARS = 16, LUFS = -15.2;   // s per eighth: a slow lilt in 6/8
-const LENGTH = Math.round(BARS * 6 * EIGHTH * RATE);
-const OUT = new URL('../../public/audio/greensleeves.mp3', import.meta.url);
+const RATE = 44100, LUFS = -15.2;
 
-/* ── the tune: [note, eighths]; the last A is the next round's upbeat ── */
+/* ── Greensleeves: [note, eighths]; the last A is the next round's upbeat ── */
 const A = 'C5 2 D5 1 E5 1.5 F#5 .5 E5 1 | D5 2 B4 1 G4 1.5 A4 .5 B4 1';
 const B = '| C5 2 A4 1 A4 1.5 G#4 .5 A4 1 | B4 2 G#4 1 E4 2';
 const CLOSE = '| C5 1.5 B4 .5 A4 1 G#4 1.5 F#4 .5 G#4 1';
@@ -23,9 +23,33 @@ const TUNE = [A, B, 'A4 1 |', A, CLOSE, '| A4 3 A4 3', HIGH, B, 'E4 1', HIGH, CL
 const CHORDS = { Am: ['A2', 'E3', 'C4'], G: ['G2', 'D3', 'B3'], E: ['E2', 'B2', 'G#3'], C: ['C3', 'G3', 'E4'], F: ['F2', 'C3', 'A3'] };
 const HARMONY = 'Am Am G G Am F E E Am Am G G Am E Am Am C C G G Am F E E C C G G Am E Am Am'.split(' ');
 
+/* ── Sumer is icumen in, in F; R: a rest. The ground (pes) is two bars and two more ── */
+const ROUND = `F5 2 E5 1 D5 2 E5 1 | F5 2 F5 1 E5 1 D5 1 C5 1 | A4 2 A4 1 A#4 2 G4 1 | A4 3 R 3
+  | F4 2 A4 1 G4 2 A#4 1 | A4 2 A4 1 G4 2 F4 1 | A4 2 C5 1 D5 2 D5 1 | C5 3 R 3
+  | F5 3 D5 3 | F5 3 R 3 | C5 2 A4 1 A#4 2 G4 1 | A4 2 C5 1 A#4 2 A4 1
+  | F4 2 A4 1 G4 2 E4 1 | F4 3 R 3 | A4 2 A4 1 G4 2 A#4 1 | C5 2 C5 1 D5 2 E5 1
+  | F5 2 E5 1 D5 2 E5 1 | F5 3 R 3 | C5 3 D5 3 | C5 3 A#4 2 A4 1
+  | F4 2 A4 1 A#4 2 G4 1 | A4 3 A#4 2 C5 1 | A4 2 C5 1 G4 2 E4 1 | F4 3 R 3`;
+const PES = '| F3 3 G3 3 | F3 3 G3 2 A3 1 | C4 3 A#3 3 | C4 3 R 3 ', CROSS = 12;   // eighths to the cross: two bars
+
+/** `eighth`: s; `lower`: semitones from the key it is written in — through the shut door only the lows come.
+ *  Greensleeves in E minor, Sumer in D flat: Easter's bells (xmas.mp3) ring F, A flat, C and D flat */
+const TUNES = {
+  greensleeves: { eighth: .315, bars: 16, lower: 5, play() { melody(TUNE); chords(HARMONY); } },   // a slow lilt in 6/8
+  sumer: {
+    eighth: .2, bars: 24, lower: 4, play() {
+      melody(ROUND); melody(ROUND, { from: CROSS, gain: .3, pan: -.45 });
+      melody(PES.repeat(6), { gain: .42, pan: -.1, octave: -1 }); melody(PES.repeat(6), { from: CROSS, gain: .2, pan: .35 });
+    }
+  }
+};
+const name = process.argv[2], tune = TUNES[name];
+if (!tune) throw new Error(`which tune? ${Object.keys(TUNES).join(' or ')}`);
+const { eighth: EIGHTH, bars: BARS } = tune, LENGTH = Math.round(BARS * 6 * EIGHTH * RATE);
+const OUT = new URL(`../../public/audio/${name}.mp3`, import.meta.url);
+
 const SEMITONE = { C: 0, 'C#': 1, D: 2, 'D#': 3, E: 4, F: 5, 'F#': 6, G: 7, 'G#': 8, A: 9, 'A#': 10, B: 11 };
-const LOWER = 5;                                     // semitones: written in A minor, played in E minor — through the shut door only the lows come
-const hz = note => 440 * 2 ** ((SEMITONE[note.slice(0, -1)] + 12 * (+note.slice(-1) - 4) - 9 - LOWER) / 12);
+const hz = note => 440 * 2 ** ((SEMITONE[note.slice(0, -1)] + 12 * (+note.slice(-1) - 4) - 9 - tune.lower) / 12);
 let seed = 20270214;
 const random = () => { seed = seed * 16807 % 2147483647; return seed / 2147483647; };
 
@@ -54,17 +78,23 @@ function course(at, note, seconds, gain, pan) {
   pluck(late, f * 1.0006, seconds, gain, pan - .12); pluck(late + .006, f * .9992, seconds, gain * .7, pan + .12);
 }
 
-const tokens = TUNE.replaceAll('|', ' ').trim().split(/\s+/);
-let beat = 0;
-for (let i = 0; i < tokens.length; i += 2) {
-  const eighths = +tokens[i + 1], strong = beat % 6 === 0 ? 1 : beat % 3 === 0 ? .88 : .74;
-  course(beat * EIGHTH, tokens[i], Math.max(1.6, eighths * EIGHTH * 2.4), .5 * strong, .1);
-  beat += eighths;
+/** `from`: eighths into the piece (the rest of it comes round); `octave`: up or down */
+function melody(notes, { from = 0, gain = .5, pan = .1, octave = 0 } = {}) {
+  const tokens = notes.replaceAll('|', ' ').trim().split(/\s+/);
+  let beat = 0;
+  for (let i = 0; i < tokens.length; i += 2) {
+    const note = tokens[i], eighths = +tokens[i + 1], strong = beat % 6 === 0 ? 1 : beat % 3 === 0 ? .88 : .74;
+    if (note !== 'R') course((from + beat) * EIGHTH, note.slice(0, -1) + (+note.slice(-1) + octave), Math.max(1.6, eighths * EIGHTH * 2.4), gain * strong, pan);
+    beat += eighths;
+  }
+  if (beat !== BARS * 6) throw new Error(`the tune is ${beat} eighths long, not ${BARS * 6}`);
 }
-if (beat !== BARS * 6) throw new Error(`the tune is ${beat} eighths long, not ${BARS * 6}`);
-if (HARMONY.length !== BARS * 2) throw new Error(`${HARMONY.length} half bars of harmony, not ${BARS * 2}`);
-HARMONY.forEach((name, half) => CHORDS[name].forEach((note, j) =>
-  course((half * 3 + j) * EIGHTH, note, j ? 1.8 : 2.8, (j ? .24 : .46) * (half % 2 ? .85 : 1), -.2)));
+function chords(names) {
+  if (names.length !== BARS * 2) throw new Error(`${names.length} half bars of harmony, not ${BARS * 2}`);
+  names.forEach((chord, half) => CHORDS[chord].forEach((note, j) =>
+    course((half * 3 + j) * EIGHTH, note, j ? 1.8 : 2.8, (j ? .24 : .46) * (half % 2 ? .85 : 1), -.2)));
+}
+tune.play();
 
 /* ── the body's wood and the room, both round the circle too ── */
 /** a resonance (RBJ peaking filter), run twice so that it starts as it ends */
@@ -123,4 +153,4 @@ function ffmpeg(args) {
 const loud = +ffmpeg(['-af', 'ebur128', '-f', 'null', '-']).match(/Integrated loudness:\s+I:\s+(-?[\d.]+)/)[1];
 // plucked notes peak higher than the usual tune's: the limiter takes the tips off
 ffmpeg(['-af', `volume=${(LUFS - loud).toFixed(2)}dB,alimiter=limit=0.84:level=false:attack=2:release=60:latency=1,atrim=start_sample=${LENGTH}:end_sample=${2 * LENGTH},asetpts=PTS-STARTPTS`, '-c:a', 'libmp3lame', '-b:a', '96k', fileURLToPath(OUT)]);
-console.info(`greensleeves.mp3: ${(LENGTH / RATE).toFixed(2)} s, ${loud} LUFS, levelled to ${LUFS} before the limiter`);
+console.info(`${name}.mp3: ${(LENGTH / RATE).toFixed(2)} s, ${loud} LUFS, levelled to ${LUFS} before the limiter`);

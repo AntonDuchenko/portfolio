@@ -244,7 +244,7 @@ export function buildXmas(front: Group) {
   if (!d) return;
   const fir: BufferGeometry[] = [], painted: BufferGeometry[] = [];
   if (d.garland) garland(fir, painted);
-  if (d.tree) yardTree(front, d.tree, painted);
+  if (look.yardTree) yardTree(front, look.yardTree, painted);
   if (d.wreath) {
     // centred on the upper storey's middle module, its back on the plaster (z JETTY + 0.09)
     const w = wreath(.34, 4), place = (g: BufferGeometry) => g.translate(0, STOREY + 1.15, JETTY + .09);

@@ -56,9 +56,9 @@ function contactShadows(items: Item[], radius: number) {
   for (const it of items) addShadow({ x: it.x, z: it.z, rx: radius * it.s, k: 1 });
 }
 
-/** the holiday's tree with its parcels, and the view of them from the path */
+/** the holiday's tree, what lies under it, and the view of them from the path */
 const byTree = (x: number, z: number) => {
-  const tree = look.decor?.tree;
+  const tree = look.yardTree;
   return tree !== undefined && (Math.hypot(x - tree[0], z - GATE_Z - tree[1]) < 3
     || (x > tree[0] - 2 && x < 0 && z > GATE_Z + 1.2 && z < GATE_Z + 10));
 };

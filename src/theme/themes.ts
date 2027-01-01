@@ -7,7 +7,7 @@ import { theme } from './theme';
    left out keeps today's look — summer is the base. */
 
 export interface Ambience {
-  /** a mono loop in public/audio/ (no extension): plays outside, under the forest bed */
+  /** a loop in public/audio/ (no extension): plays outside, under the forest bed */
   file: string;
   /** level next to the forest bed (that one is 0.55) */
   gain: number;
@@ -16,6 +16,9 @@ type RGB = [number, number, number];
 export interface Look {
   /** broadleaf trees among the pines; each crown takes one of these (sRGB) in turn */
   broadleaf?: number[];
+  /** wild cherries in bloom among the pines, daffodils by the track (scene/flowers.ts); the
+   *  crowns' colours, × the blossom's own (sRGB) */
+  blossom?: number[];
   /** the plain bush's leaves: linear colour × the texture's brightness */
   bush?: RGB;
   /** the flowering bush's leaves: a multiplier of the plain one's (linear) */
@@ -29,9 +32,9 @@ export interface Look {
   recolor?: Record<string, RGB>;
   /** fallen leaves on the ground, 0…1 (terrain shader) */
   litter?: number;
-  /** things falling around the walk at the high tier (low: half): leaves or snow */
+  /** things falling around the walk at the high tier (low: half): leaves, petals or snow */
   falling?: number;
-  fall?: 'leaves' | 'snow';
+  fall?: 'leaves' | 'petals' | 'snow';
   /** the short grass covering the ground (scene/turf.ts), linear; none under snow */
   turf?: RGB;
   /** snow on the ground and on whatever faces up, 0…1 */
@@ -42,15 +45,20 @@ export interface Look {
   thaw?: number;
   /** undergrowth left out (by model key: fern, mushroom, tallgrass, bush, flowers) */
   hide?: string[];
-  /** no fireflies (winter) */
+  /** no fireflies, no moths (winter, spring) */
   noFireflies?: boolean;
   /** lanterns on posts along the walk (scene/waylights.ts): the warm points instead of the
    *  fireflies */
   wayLights?: boolean;
-  /** holiday decorations (scene/xmas.ts): garland under the jetty, wreath, a tree in the
-   *  yard at [x, z] (facade coordinates); `hall`: inside too (the mantel, the chimney
-   *  breast, a small tree by the bar) */
-  decor?: { garland?: boolean; wreath?: boolean; tree?: [number, number]; hall?: boolean };
+  /** the holiday's tree stands in the yard at [x, z] (facade coordinates): nothing else grows
+   *  there or in the view of it */
+  yardTree?: [number, number];
+  /** Christmas (scene/xmas.ts): garland under the jetty, wreath, the yard's tree; `hall`: inside
+   *  too (the mantel, the chimney breast, a small tree by the bar) */
+  decor?: { garland?: boolean; wreath?: boolean; hall?: boolean };
+  /** Easter (scene/easter.ts): painted eggs along the walk and on the yard's tree, the hare's nest,
+   *  a basket, the two in the hall tapping eggs */
+  eggs?: boolean;
   /** the brook frozen (scene/brook.ts): snow on the ice, an open run down the middle */
   brook?: 'ice';
   /** the window boxes hold fir sprigs instead of flowers (scene/evergreen.ts), with red
@@ -67,8 +75,8 @@ export interface Look {
   /** the outside mist, linear (default: config FOG_OUT) */
   fog?: RGB;
   /** the night's light: the moon, the sky's and the overall fill (the prototype's linear hex,
-   *  scene/lights.ts), the moon's disc and the glow low in the sky behind the tavern (linear) */
-  light?: { moon: number; sky: number; ambient: number; disc: RGB; glow: RGB };
+   *  scene/lights.ts), the moon's disc, the glow low in the sky behind the tavern and the sky overhead (linear) */
+  light?: { moon: number; sky: number; ambient: number; disc: RGB; glow: RGB; zenith?: RGB };
   /** leaf colours (sRGB) for the litter and the falling leaves */
   leaves?: number[];
 }
@@ -79,6 +87,8 @@ export interface Sound {
   forest?: number;
   /** the themes' ambience loops, × their level (a holiday calms its season's) */
   ambience?: number;
+  /** who sings in the forest: a loop like the ambience, but a holiday's own birds replace its season's */
+  birds?: Ambience;
   /** footsteps from public/audio/<steps>/step0–5.mp3 instead of the gravel ones */
   steps?: string;
   /** the tavern's music from public/audio/<music>.mp3 instead of the usual tune */
@@ -120,7 +130,28 @@ export const SEASON_DATA: Record<Season, ThemeData> = {
     sound: { wind: 1.2, forest: .35, steps: 'snow' },
     ambience: { file: 'winter', gain: .45 }
   },
-  spring: {},
+  // cherries in bloom among the spruces, daffodils, the first green. The fireflies come out in
+  // June: lanterns until then
+  spring: {
+    look: {
+      blossom: [0xfff0e8, 0xffdad6, 0xffe8e0, 0xffcecc],   // bluer, by moonlight they were trees in hoarfrost
+      broadleaf: [0x9cba50, 0x8cae48, 0xacbc5c],    // young leaves
+      fog: [.05, .048, .064],                       // a milder night than summer's
+      light: { moon: 0xc8bcc4, sky: 0x454e78, ambient: 0x25263a, disc: [1.9, 1.8, 1.7], glow: [.13, .07, .075] },
+      hide: ['mushroom'],
+      noFireflies: true,
+      wayLights: true,
+      bush: [.13, .19, .06],
+      bloomLeaves: [1, 1.2, .7],
+      recolor: { Grass: [.12, .2, .05], Flowers: [.55, .45, .07] },   // the cornel's yellow
+      turf: [.05, .088, .024],
+      litter: .22,
+      falling: 170,
+      fall: 'petals',
+      leaves: [0xf0dcd8, 0xe6c2c8, 0xf3ece2, 0xeed2d0]
+    },
+    sound: { forest: .6, wind: .9, birds: { file: 'nightingale', gain: .45 } }
+  },
   summer: {},
   autumn: {
     look: {
@@ -145,12 +176,12 @@ export const HOLIDAY_DATA: Record<Holiday, ThemeData> = {
   // laid over winter (18 December – 6 January is all winter). Bells: freesound 244517 by
   // Cheeseheadburger (CC0), a distant church peal, 40 s seamless loop
   xmas: {
-    look: { decor: { garland: true, wreath: true, tree: [-6.3, 3.4], hall: true }, boxes: { berries: true } },
+    look: { yardTree: [-6.3, 3.4], decor: { garland: true, wreath: true, hall: true }, boxes: { berries: true } },
     ambience: { file: 'xmas', gain: .5 }
   },
   // laid over winter (7–14 February), at its end: the snow melting, the brook open, a warmer
   // night with the first light behind the tavern, and the storm gone. The music: Greensleeves on
-  // a lute, made by scripts/audio/greensleeves.mjs (the tune is from the 16th century, nobody's)
+  // a lute, made by scripts/audio/lute.mjs (the tune is from the 16th century, nobody's)
   valentine: {
     look: {
       sweethearts: true,
@@ -165,7 +196,19 @@ export const HOLIDAY_DATA: Record<Holiday, ThemeData> = {
     },
     sound: { music: 'greensleeves', wind: .8, forest: .5, ambience: .45 }
   },
-  easter: {}, midsummer: {}, halloween: {}
+  // laid over spring (a week about Easter Sunday, the Western and the Orthodox): before dawn, a
+  // full moon for the Paschal one (a real one stands opposite the dawn). The music: Sumer is icumen in, by scripts/audio/lute.mjs
+  easter: {
+    look: {
+      eggs: true,
+      yardTree: [-4.3, 2.9],
+      fog: [.082, .08, .1],
+      light: { moon: 0xc9c2c6, sky: 0x747aa4, ambient: 0x3b3a4c, disc: [1.9, 1.8, 1.7], glow: [.95, .46, .34], zenith: [.018, .034, .1] }
+    },
+    sound: { music: 'sumer', forest: .4, wind: .7, birds: { file: 'blackbirds', gain: .5 } },
+    ambience: { file: 'xmas', gain: .32 }         // the same distant church peal: bells for the feast
+  },
+  midsummer: {}, halloween: {}
 };
 
 /** the data in force for this visit: the season's, then the holiday's */

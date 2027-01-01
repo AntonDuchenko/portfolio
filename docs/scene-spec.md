@@ -130,7 +130,7 @@ hare are pairs, with habits of their own: `docs/themes.md`):
   a way clear of trunks and boulders; white in winter, but for the ear tips;
 - **eyes** in the bushes within 7.5 m of the track, a pair every 6 m or more, blinking, seen
   from 26 m and shut at 8. In bushes only: over open ground they were two floating dots;
-- **moths** round the two lanterns at the door, not in winter;
+- **moths** round the two lanterns at the door, not in winter and spring;
 - **the hall's people** (`patrons.ts`): the keeper wipes his counter, an elder and a
   redhead sit at the back tables, a hunter with a mug at the front one, a wizard on a bar stool. They
   turn to the opened door; one waves, one raises the mug. The hall is in view for 3–4 s, so each does one thing;
@@ -250,7 +250,7 @@ All files in `public/audio`, MP3. Everything positional is mono.
 |---|---|---|
 | `forest.mp3` (stereo, 35 s loop) | Night bed | gain 0.55·(1−inside), lowpass 3.5 kHz — source is a tropical recording, the cut removes insects |
 | — | Wind | Synthesised pink noise, bandpass 380 Hz Q 0.55, LFO 0.06 Hz ±230 Hz, gain 0.06·gust·(1−inside) |
-| `music.mp3` (stereo, 5.3 s loop; St Valentine's `greensleeves.mp3`, 30.2 s) | Tavern music | audible from 48 m, lowpass 380 Hz → 14 kHz (exponential) as doors open |
+| `music.mp3` (stereo, 5.3 s loop; St Valentine's `greensleeves.mp3`, 30.2 s, Easter's `sumer.mp3`, 28.8 s) | Tavern music | audible from 48 m, lowpass 380 Hz → 14 kHz (exponential) as doors open |
 | `fire.mp3` (mono, 6 s loop) | Torch | positional, ref 1.1, rolloff 1.7, vol 0.8 — denoised, do not re-layer raw copies |
 | `fire.mp3` | Hearth | positional, playback 0.72, ref 3.2, rolloff 1.1, vol 1.4·inside |
 | `step0–5.mp3` | Footsteps | one per `floor(stride / π)`, never the same twice in a row, rate 0.92–1.08, gain 0.5–0.75, pan ±0.2 alternating |

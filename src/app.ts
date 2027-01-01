@@ -11,7 +11,7 @@ import * as C from './config';
 import { cfg, EYE, FOG_IN, FOG_OUT, GATE_Z, SPEED, STOP_AT, T_HOLD } from './config';
 import { crossfade, layoutPane, maskDoor, posterCoversScreen, warmPage } from './portal/portal';
 import { loadAnimals } from './scene/animals';
-import { loadKits } from './scene/assets';
+import { loadKits, loadThemeKits } from './scene/assets';
 import { buildForest, updateForest, updateMists } from './scene/forest';
 import { buildGround } from './scene/ground';
 import { buildTurf, updateTurf } from './scene/turf';
@@ -20,9 +20,11 @@ import { buildFireflies, updateFireflies } from './scene/fireflies';
 import { buildLeaves, updateLeaves } from './scene/leaves';
 import { buildWildlife, updateWildlife } from './scene/wildlife';
 import { buildXmas, updateXmas } from './scene/xmas';
-import { HARE_ROOM, hareSpot } from './scene/hare';
+import { offTheHare } from './scene/hare';
 import { buildHarvest } from './scene/harvest';
-import { buildSweethearts, offTheSnowdrops, snowdropClumps } from './scene/sweethearts';
+import { buildSweethearts } from './scene/sweethearts';
+import { buildEaster, eggSpots } from './scene/easter';
+import { buildFlowers, flowerClumps, offLaid } from './scene/flowers';
 import { offTheTrail } from './scene/footprints';
 import { buildShadows } from './scene/shadows';
 import { buildShadowMaps } from './scene/shadowMaps';
@@ -219,18 +221,20 @@ addEventListener('resize', () => {
 // A failure here surfaces on the enter button through the unhandledrejection handler in
 // index.html (hard rule 8), so the chain is deliberately left without a catch.
 const kits = loadKits();
-void Promise.all([kits, loadAudio(), loadPatrons(kits), loadAnimals(kits)]).then(async ([, bufs]) => {
+void Promise.all([kits, loadAudio(), loadPatrons(kits), loadAnimals(kits), loadThemeKits(kits)]).then(async ([, bufs]) => {
   gradeBuildingKits();                                // the building's night colours, before anything is built
   // timeline inversion: the narration's length sets the walk's length
   const walkTime = buildSchedule(LINES.map((_, i) => bufs?.[voiceName(i)]?.duration ?? null));
   state.walkLen = SPEED * walkTime;
   state.startZ = STOP_AT + state.walkLen;
   // what is strewn along the walk keeps clear of winter's lanterns and the hare, and out of the brook
-  const hare = hareSpot(state.startZ), byHare = (x: number, z: number) => offTheTrail(x, z) && Math.hypot(x - hare.x, z - hare.z) > HARE_ROOM;
+  const offHare = offTheHare(state.startZ), byHare = (x: number, z: number) => offTheTrail(x, z) && offHare(x, z);
   const lamps = wayLightSpots(state.startZ), byLamps = clearOf(lamps);
   const onLand = (x: number, z: number) => byLamps(x, z) && dry(x, z, .3);
-  const clumps = snowdropClumps(state.startZ, (x, z) => onLand(x, z) && byHare(x, z)), byClumps = offTheSnowdrops(clumps);
-  const free = (x: number, z: number) => byHare(x, z) && byClumps(x, z), clear = (x: number, z: number) => onLand(x, z) && free(x, z);
+  const open = (x: number, z: number) => onLand(x, z) && byHare(x, z);
+  const eggs = eggSpots(state.startZ, open), byEggs = offLaid(eggs, .3);
+  const clumps = flowerClumps(state.startZ, (x, z) => open(x, z) && byEggs(x, z)), byLaid = offLaid([...eggs, ...clumps]);
+  const free = (x: number, z: number) => byHare(x, z) && byLaid(x, z), clear = (x: number, z: number) => onLand(x, z) && free(x, z);
   buildForest(state.startZ, free);
   const boulders = buildGround(state.startZ, clear);
   const bushes = buildUndergrowth(state.startZ, clear);
@@ -246,6 +250,8 @@ void Promise.all([kits, loadAudio(), loadPatrons(kits), loadAnimals(kits)]).then
   buildXmas(front);                                   // the holiday's dressing, outside and in
   buildHarvest(front, hall.inside);
   buildSweethearts(front, hall.inside, clumps);
+  buildFlowers(clumps);                               // spring: daffodils by the track
+  buildEaster(state.startZ, hall.inside, eggs);
   buildOwl(); buildWildlife(state.startZ, bushes, boulders);          // who else is out tonight
   buildFrost(front, state.startZ);                    // winter: icicles, snow banks
   buildShadows();                                     // every contact shadow added above, one draw call

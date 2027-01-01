@@ -1,7 +1,8 @@
-import { type Bone, type Group, MeshStandardMaterial, type Object3D, Quaternion, SkinnedMesh, Vector3 } from 'three';
+import { type Bone, type Group, Mesh, MeshStandardMaterial, type Object3D, Quaternion, SkinnedMesh, Vector3 } from 'three';
 import { camera } from '../camera/camera';
 import { D, FLOOR_Y } from '../config';
 import { loadExtra } from '../loaders/gltf';
+import { has, parts } from './assets';
 import { aim } from '../rig';
 import { look } from '../theme/themes';
 import { addShadow } from './shadows';
@@ -18,7 +19,7 @@ import { prop } from './tavern';
    clips. All motion is laid on that pose here, a function of time. Like everything in the
    room they are drawn from the moment the door opens. */
 
-type Act = 'toast' | 'wave' | 'nod' | 'wipe';
+type Act = 'toast' | 'wave' | 'nod' | 'wipe' | 'tap';
 interface Seat {
   who: string; x: number; d: number;
   /** turned from the door, rad (+ to the right of the frame) */
@@ -40,24 +41,40 @@ const SEATS: readonly Seat[] = [
   { who: 'wizard', x: 1.5, d: 11.5, turn: -.15, act: 'nod', notices: 2.1, lift: .46 },   // on the bar's own stool
   { who: 'keeper', x: -1.3, d: 12.75, turn: .1, act: 'wipe', notices: 1.9, lift: .32 }     // the counter is 1.09 high
 ];
-// St Valentine's: two of them share the far end of the right front table — theirs are the shadows
-// in the window beside the door (windows.ts) — and have eyes only for each other (his face clears the door's leaf
-// 2.75 s in). A phone held upright shows of that table only her: there they sit at the one behind
-// it, and the wizard, whose hat stood on her head, takes his usual place in front.
+// On St Valentine's and at Easter two of them share the far end of the right front table. His face clears
+// the door's leaf 2.75 s in. A phone held upright shows of that table only her: there they sit at the
+// one behind it, and the wizard, whose hat stood on her head, takes his usual place in front.
 const UPRIGHT = camera.aspect < 1;
 export const COUPLE_D = UPRIGHT ? 9.35 : 4.95;
-const PAIR: Partial<Record<string, Partial<Seat>>> = {
+type Changes = Partial<Record<string, Partial<Seat>>>;
+const TOGETHER: Changes = UPRIGHT ? { wizard: { x: 2, d: 4.98, turn: -.25, lift: SEAT_LIFT } } : {};
+/** St Valentine's: theirs are the shadows in the window beside the door (windows.ts), and they have
+ *  eyes only for each other */
+const PAIR: Changes = {
+  ...TOGETHER,
   redhead: { x: 1.42, d: COUPLE_D, turn: .6, gaze: 0, act: 'nod', notices: 3.6 },
-  hunter: { x: 2.26, d: COUPLE_D, turn: -.85, gaze: -.4, notices: 3.2 },
-  ...(UPRIGHT && { wizard: { x: 2, d: 4.98, turn: -.25, lift: SEAT_LIFT } })
+  hunter: { x: 2.26, d: COUPLE_D, turn: -.85, gaze: -.4, notices: 3.2 }
 };
+/** Easter: they tap eggs, end to end, and whose cracks has lost (a game known since the Middle Ages,
+ *  played all over Europe). She holds hers still, he strikes. */
+const TAPPING: Changes = {
+  ...TOGETHER,
+  redhead: { x: 1.52, d: COUPLE_D, turn: .85, gaze: 0, act: 'tap', notices: 4.1 },
+  hunter: { x: 2.3, d: COUPLE_D, turn: -.6, gaze: -.4, act: 'tap', notices: 3.9 }
+};
+/** where the two eggs meet: over the table's end, below their faces, in the room's space */
+const MEET = new Vector3(1.85, FLOOR_Y + .99, D(COUPLE_D));
+/** m: an egg's length; from the wrist to the middle of the fist; from there to the egg's end, which looks
+ *  out sideways, whichever way the arm comes. Both arms get there (.5 m from the shoulder): farther off
+ *  the egg hung before the fist */
+const EGG_H = .13, PALM = .09, OUT = .155;
 
 /** a bone and the pose it was built with */
 interface Joint { bone: Bone; rest: Quaternion }
 interface Person {
   seat: Seat; root: Object3D;
   torso: Joint; neck: Joint; head: Joint;
-  /** the right arm: resting on the table, and raised */
+  /** the right arm: at rest (on the table; an egg in it, drawn back), and raised */
   arm: { upper: Joint; lower: Joint; raised: [Quaternion, Quaternion] };
 }
 const people: Person[] = [];
@@ -86,20 +103,57 @@ function seatPerson(seat: Seat, material: MeshStandardMaterial): Person {
   const upper = bone('UpperArmR'), lower = bone('LowerArmR'), fist = bone('FistR');
   // out to their right (−x), clear of the face
   aim(root, upper, lower, seat.act === 'wave' ? [-1, .1, .3] : [-1, .05, .55]); aim(root, lower, fist, seat.act === 'wave' ? [-.25, 1, .15] : [-.1, .8, .6]);
-  const raised: [Quaternion, Quaternion] = [upper.quaternion.clone(), lower.quaternion.clone()];
+  let raised: [Quaternion, Quaternion] = [upper.quaternion.clone(), lower.quaternion.clone()];
   // both hands lie on the table (the keeper's right one is on the counter)
   aim(root, upper, lower, [-.3, -.75, .6]); aim(root, lower, fist, [.45, -.1, .9]);
   if (seat.act !== 'wipe') {
     aim(root, bone('UpperArmL'), bone('LowerArmL'), [.35, -.75, .55]); aim(root, bone('LowerArmL'), bone('FistL'), [-.6, -.1, .8]);
   }
+  if (seat.act === 'tap') raised = tapArm(seat, root, [upper, lower, fist]);
   return { seat, root, torso: joint('Torso'), neck: joint('Neck'), head: joint('Head'), arm: { upper: joint('UpperArmR'), lower: joint('LowerArmR'), raised } };
+}
+
+/** where a bone is, in the person's own space */
+const within = (root: Object3D, bone: Bone) => root.worldToLocal(bone.getWorldPosition(new Vector3()));
+
+/** turns the arm so that its wrist comes to `at` (the person's own space), the elbow low and out */
+function reach(root: Object3D, [upper, lower, fist]: readonly [Bone, Bone, Bone], at: Vector3) {
+  root.updateMatrixWorld(true);
+  const shoulder = within(root, upper), elbow = within(root, lower), a = shoulder.distanceTo(elbow), b = elbow.distanceTo(within(root, fist));
+  const way = at.clone().sub(shoulder), far = Math.min(way.length(), (a + b) * .98); way.normalize();
+  const along = (a * a + far * far - b * b) / (2 * a * far), low = new Vector3(-.6, -1, 0);
+  low.addScaledVector(way, -low.dot(way)).normalize();
+  const bent = way.clone().multiplyScalar(along).addScaledVector(low, Math.sqrt(Math.max(0, 1 - along * along)));
+  aim(root, upper, lower, bent.toArray());
+  aim(root, lower, fist, way.multiplyScalar(far).addScaledVector(bent, -a).toArray());
+}
+
+/** the right arm of one who taps eggs: the egg in its fist, end to end with the other's, then drawn back */
+function tapArm(seat: Seat, root: Object3D, arm: readonly [Bone, Bone, Bone]): [Quaternion, Quaternion] {
+  const [upper, lower, fist] = arm, side = Math.sign(seat.x - MEET.x), strikes = side > 0;
+  const to = (x: number, y: number) => root.worldToLocal(MEET.clone().add(new Vector3(side * x, y, 0)));
+  /** brings the middle of the fist there: the wrist as far behind it as the forearm then points */
+  const hold = (x: number, y: number) => {
+    const along = new Vector3();
+    for (let i = 0; i < 3; i++) {
+      reach(root, arm, to(x, y).addScaledVector(along, -PALM / SIZE)); root.updateMatrixWorld(true);
+      along.copy(within(root, fist)).sub(within(root, lower)).normalize();
+    }
+  };
+  hold(OUT, 0);
+  const raised: [Quaternion, Quaternion] = [upper.quaternion.clone(), lower.quaternion.clone()];
+  const held = parts('easter', strikes ? 'held_0' : 'held_1')[0], egg = new Mesh(held.geometry, held.material);
+  egg.position.copy(to(EGG_H, 0)); egg.quaternion.copy(root.quaternion).invert().multiply(new Quaternion().setFromAxisAngle(Z, side * Math.PI / 2)); egg.scale.setScalar(EGG_H / .1 / SIZE);   // the model's is 10 cm
+  root.add(egg); root.updateMatrixWorld(true); fist.attach(egg);
+  if (strikes) hold(OUT + .1, .04); else hold(OUT + .01, 0);
+  return raised;
 }
 
 /** Seats everybody in the room. Returns what must stay out of its static batch. */
 export function buildPatrons(inside: Group): Object3D[] {
   if (!models) return [];
   const material = new MeshStandardMaterial({ vertexColors: true, roughness: .95 });
-  const seats = look.sweethearts ? SEATS.map(s => ({ ...s, ...PAIR[s.who] })) : SEATS;
+  const changes = look.sweethearts ? PAIR : look.eggs && has('easter') ? TAPPING : {}, seats = SEATS.map(s => ({ ...s, ...changes[s.who] }));
   for (const seat of seats) {
     const p = seatPerson(seat, material);
     inside.add(p.root); people.push(p);
@@ -129,6 +183,11 @@ const q = new Quaternion();
 const lay = (j: Joint, axis: Vector3, angle: number, onRest = true) =>
   (onRest ? j.bone.quaternion.copy(j.rest) : j.bone.quaternion).multiply(q.setFromAxisAngle(axis, angle));
 
+/** 0: the eggs apart, 1: end to end. On a wide screen the two are in the frame from 2.8 to 3.4 s after the
+ *  door starts to open: a tap falls into it (2.9) and the next one just after; then they see the visitor */
+const TAP = .62;                                     // s from tap to tap
+const tap = (since: number) => { const s = since < 6 * TAP ? since % TAP : 0; return smooth((s - .24) / .16) - smooth((s - .46) / .16); };
+
 let openedAt = 0;
 export function updatePatrons(t: number, doorAngle: number) {
   if (!doorAngle) { openedAt = t; return; }          // shut: nobody sees them; a replay starts over
@@ -141,8 +200,8 @@ export function updatePatrons(t: number, doorAngle: number) {
     const nod = seat.act === 'nod' || seat.act === 'wipe' ? Math.sin(Math.PI * smooth((since - seat.notices - .8) / .8)) * .3 : 0;
     lay(head, X, (1 - seen) * .22 + nod + Math.sin(t * .9 + own) * .02);
     lay(head, Z, Math.sin(t * .37 + own) * .04, false);
-    if (seat.act === 'toast' || seat.act === 'wave') {
-      const up = smooth((since - seat.notices - .35) / .6);
+    if (seat.act !== 'nod' && seat.act !== 'wipe') {
+      const up = seat.act === 'tap' ? tap(since) : smooth((since - seat.notices - .35) / .6);
       arm.upper.bone.quaternion.slerpQuaternions(arm.upper.rest, arm.raised[0], up);
       arm.lower.bone.quaternion.slerpQuaternions(arm.lower.rest, arm.raised[1], up);
       if (seat.act === 'wave') lay(arm.lower, Z, Math.sin(t * 9) * .35 * up, false);

@@ -57,8 +57,8 @@ export const bedInput = () => bedBus ??= (() => { const g = actx.createGain(); g
 /** 1 = full; the narrator ducks the beds to a third while it speaks */
 export function duckBeds(v: number) { bedBus?.gain.setTargetAtTime(v, actx.currentTime, .25); }
 
-export async function fetchDecode(path: string) {
-  const res = await fetch(asset(`audio/${path}.mp3`));
+export async function fetchDecode(path: string, signal?: AbortSignal) {
+  const res = await fetch(asset(`audio/${path}.mp3`), { signal });
   if (!res.ok) throw new Error(`${path}.mp3: HTTP ${res.status}`);
   return actx.decodeAudioData(await res.arrayBuffer());
 }

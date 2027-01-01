@@ -211,7 +211,7 @@ def groups(points, k, rng):
     return own, c
 
 
-def broadleaf(name, seed, height, reach, clusters, low=False):
+def broadleaf(name, seed, height, reach, clusters, low=False, crown=('crown_a', 'crown_b'), leaves='Leaves_NormalTree'):
     tree = Plant(name, seed); rng = tree.rng; bark = 'Bark_NormalTree'
     centre, size = V(0, height * .64, 0), V(reach, height * .36, reach)
     d = unit(rng.normal(size=(clusters * 3, 3)) + V(0, .25, 0)); lumps = 1 + .16 * np.sin(d @ V(5.1, 3.3, 2.2) + seed) + .1 * np.sin(d @ V(-3.7, 6.1, 7.3))
@@ -235,8 +235,8 @@ def broadleaf(name, seed, height, reach, clusters, low=False):
         light = unit((p - centre) / size + V(0, .35, 0))
         for _ in range(3 if low else 4):
             d = unit(light + rng.normal(size=3) * .75 - UP * .1); l = rng.uniform(.8, 1.25) * (1.35 if low else 1)
-            lay(tree, ('crown_a', 'crown_b'), p - d * l * .4, d, l, rng.random() * 3.14, rng.uniform(.05, .35), 1 if low else 2, 1., 'Leaves_NormalTree')
-    settle(tree, 'Leaves_NormalTree')
+            lay(tree, crown, p - d * l * .4, d, l, rng.random() * 3.14, rng.uniform(.05, .35), 1 if low else 2, 1., leaves)
+    settle(tree, leaves)
     return tree
 
 

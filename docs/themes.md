@@ -264,7 +264,7 @@ pink.
   she 2.3 s later and higher, and look at each other until the visitor is near. The poses are morph
   targets (`boxl`, `boxr`, `upright`: +54 KB in `animals.glb` for every visitor).
 - Sound: Greensleeves on a lute instead of the tavern's tune, played by code
-  (`scripts/audio/greensleeves.mjs`: a delay line per string, seamless 30 s loop, as loud as the
+  (`scripts/audio/lute.mjs`: a delay line per string, seamless 30 s loop, as loud as the
   usual one; 364 KB, +299 on the holiday only; if it fails to load, the usual tune); winter's storm down to under a half.
 
 Found on the way, in every theme: the forest's field stones did not keep off the hare, and could
@@ -277,6 +277,69 @@ Cost at 1080p on a desktop card: with both hares in sight 80 calls / 3.7M tris (
 bridge 72 / 2.5M, at the door 62 / 1.8M; GPU 1.7–2.8 ms against plain winter's 1.6–2.5 in the same
 run, low tier 0.8–0.9 against 0.7–0.9.
 
+**Spring** (1 March; `scene/flowers.ts`): the winter is gone and the night is milder. Wild cherries in
+bloom stand among the spruces, white and the palest pink, with a few oaks in their first green
+between them; daffodils (the wild one is the Lent lily: it flowers when Easter comes) grow in
+families in the verge; the flowering bush wears the cornel's yellow; petals come down, lie thin on
+the track and drift on the brook. No fireflies and no mushrooms yet: the lantern posts are the warm
+points, as in winter.
+
+- Models by `scripts/assets/spring.py` (Blender, code; it prints their triangles and bounds): a cherry
+  is the forest's broadleaf tree (`broadleaf` in `flora.py`) with blossom for leaves, so it sways and is
+  lit as they are. Two blossoming twigs and the eggs' eight patterns are one 1024² sheet. Packed by
+  `spring.mjs` into files of their own, asked for by their theme only: `spring.glb` 260 KB (low 83),
+  `easter.glb` 388 KB (low 341). One that does not come in time is left out, and Easter's with spring's, whose
+  blossom its tree wears (`loadThemeKits`, `has`).
+- A cherry and an oak grown into each other read as one green tree with white patches, and a spruce stuck
+  out of a cherry's top (review): in spring two trunks keep .6 of their reaches apart (`apart` in
+  `forest.ts`), a tree that finds no room is left out, and there are half as many oaks. Four cherries
+  stand by the track whatever the seed: a phone held upright saw none for the first 30 m.
+- By summer's cold moon the white crowns were trees in hoarfrost: a warmer moon and mist, a trace of rose
+  low behind the tavern, rosier blossom. Blossom fades out edge-on sooner than leaves do
+  (`BLOSSOM_EDGE`): pale, its smeared petals were bright stripes.
+- Sound: a nightingale (freesound 521035 by smand, CC0, a forest at night in north-west Russia). It
+  sings from the middle of April, when the cherries flower. Both birds' loops were cut from freesound's mp3 previews (the
+  originals need an account), from pause to pause, the seam crossfaded, −28 LUFS:
+  `ffmpeg -ss 5.1 -t 41.1 -i 521035… -filter_complex "[0]highpass=f=1400,highpass=f=1400,lowpass=f=6500:p=1,asplit[a][b];[b]atrim=40.1,asetpts=N/SR/TB[t];[a]atrim=0:40.1[h];[t][h]acrossfade=d=1,volume=-5.3dB" -ar 44100 -b:a 96k nightingale.mp3`;
+  the blackbirds from 13 s, 38.8 s long, with `afftdn=nr=14:nf=-48,lowpass=f=8000:p=1` for the lowpass and +.2 dB.
+- A falling petal is 2.8 cm, notched, rose at its base, a third of the day's brightness: 5 cm and half as
+  bright, a white oval outshone the moon.
+
+**Easter** (`claude/theme-easter`, with spring under it; `scene/easter.ts`): "the hare was here
+before you". The night is ending: a rose glow behind the tavern under a blue sky, a full moon still up
+(Easter is the Sunday after the spring's full moon; a real one would stand opposite the dawn: a
+licence). The hare sits by the track as always, but on a nest of painted eggs; it bolts, and the nest
+stays (the hare that lays them is first described, as far as is known, in a Heidelberg dissertation of
+1682, De ovis paschalibus). Then one sees the rest: eggs in the grass along the track, one rolled up
+to the bridge's rail, a young cherry in the yard hung with them, a basket by the door. Inside, two
+guests tap eggs over the Easter loaf: she holds hers still, he strikes, whose cracks has lost.
+
+- Two Easters, one look: nothing here belongs to one church only. No crosses, no lambs, no
+  chicks; the eggs are wax-resist patterns in old plant dyes (madder red, ochre, woad blue, green, black).
+- The eggs are 1.12 of 13 cm: a hen's own size was lost from the path. Their places are settled
+  before the flowers, the forest and the stones, which keep off them (`eggSpots`, `offLaid`). In
+  spring the line of sight to the hare is kept free as well, 5 m of it (`offTheHare`): daffodils and a
+  boulder stood before the nest.
+- The two at the table: a fist has no fingers, so the egg sits in the middle of it, 9 cm before the
+  wrist's bone, and looks out sideways at the other's, whichever way the arm comes; the arm is bent by the two bones'
+  lengths (`reach`) to a meeting point both can get to, below their faces.
+- Sound: Sumer is icumen in on the lute (`lute.mjs sumer`; England, mid-13th century, a round and the
+  oldest piece in six parts that we know; its manuscript has a Latin Passion text under the English one
+  about the cuckoo), a canon over its ground, 28.8 s, 338 KB; Christmas's distant peal, quieter, for the
+  bells. They ring F, A flat, C and D flat, so the lute plays in D flat.
+- Blackbirds before sunrise (freesound 341675 by squashy555, CC0: a dawn chorus "of mostly blackbirds",
+  recorded in the UK in March at half past five, that is at Easter's time). `sound.birds`: a holiday's birds replace its
+  season's. The first minutes are one bird near by, answered from afar; later a whole chorus sings, too much for a night.
+
+Cost at 1080p on a desktop card, with the hare in sight: spring 81 calls / 4.1M tris, Easter 85 /
+4.1M (low 898k); at the bridge 76 / 2.8M and 80 / 2.9M; at the door 70 and 74 / 2.1M. GPU 1.7–2.8 ms
+against St Valentine's 1.7–2.7 in the same run, low tier 0.7–0.9. The other themes' frames did not
+change (compared with the version before at one seed).
+
+Found on the way, in every theme: a holiday's tune that stalled (not failed) took all the sound with it
+and held the gate for 15 s: it gets 6 s now, then the usual tune comes (`load` in `audio/scene.ts`). And a replay
+lost most of the mist: its banks go back to where they started (`updateMists`).
+
 ## Per theme (scene first)
 
 | Theme | Scene | Sound |
@@ -285,20 +348,20 @@ run, low tier 0.8–0.9 against 0.7–0.9.
 | Winter | snow on the ground, roofs and rocks (shader: whatever faces up turns white), falling snow, bare bushes, cold mist, more chimney smoke | wind, snow crunching underfoot, crackling fire |
 | Christmas and New Year | garland on the facade, a wreath on the door, a tree in the yard, snow | distant bells, carols from the tavern |
 | Valentine's Day | two trails of footprints, a thaw, petals, a heart on the gable, the animals in pairs | a lute, an owls' duet |
-| Spring | fresh green, more flowering bushes, petals | nightingale, a brook |
+| Spring | cherries in bloom, daffodils, fresh green, petals, lantern posts | the brook, a nightingale, less of the night bed |
 | April Fools' | a gag: the sign upside down, a sheep at the bar… | |
-| Easter | to be designed | |
+| Easter | a rose dawn, the hare's nest, painted eggs along the walk and on a tree, the two who tap eggs | a round on the lute, distant bells, blackbirds before sunrise |
 | Summer | today's look with fireflies | crickets, frogs |
 | Midsummer / Kupala | bonfires, wreaths on the water, fireflies | fire, singing in the distance |
 | Halloween | carved pumpkins on the porch and along the path, orange lanterns, bats across the moon | crows, a distant howl, the sign creaking |
 
 Assets: CC0 packs (KayKit Halloween Bits for pumpkins, the kits already used), checked at
 night in the scene before they go in. Garlands, snow, leaves: particles and shaders. Each
-theme stays near today's budget (~60 draw calls walking, 80 at most so far), measured on both
+theme stays near today's budget (~60 draw calls walking, 85 at most so far), measured on both
 tiers. Decor models load only for their theme (the animals' poses are in the shared file). Sound: CC0/CC-BY recordings from freesound like
 the current ones — mono, denoised (hard rules 6, 9), levelled to the forest bed; each
 theme's loop is `ambience` in `themes.ts` (optional: a missing file changes nothing), its own tune
-`music` (St Valentine's: made by code, not recorded). The
+`music` (St Valentine's and Easter: played by code, not recorded). The
 innkeeper's voice is not touched.
 
 ## Branches and release
@@ -314,8 +377,7 @@ green CI. Each branch has its own preview at `preview/claude/theme-<name>/`.
 | 2 | `claude/theme-winter` | 1 December |
 | 3 | `claude/theme-xmas` | 18 December |
 | 4 | `claude/theme-valentine` | 7 February |
-| 5 | `claude/theme-spring` | 1 March |
-| 6 | `claude/theme-april-fools` | 1 April (21 March 2027 for Easter first) |
-| 7 | `claude/theme-easter` | 21 March 2027 |
-| 8 | `claude/theme-summer`, `claude/theme-midsummer` | 1 and 17 June |
-| 9 | `claude/theme-halloween` | 24 October 2027 |
+| 5 | `claude/theme-easter` (spring and Easter, one on the other) | 1 March, 21 March 2027 |
+| 6 | `claude/theme-april-fools` | 1 April |
+| 7 | `claude/theme-summer`, `claude/theme-midsummer` | 1 and 17 June |
+| 8 | `claude/theme-halloween` | 24 October 2027 |

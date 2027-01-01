@@ -18,13 +18,16 @@ Raw material the build is made from. Kept in the repo, never shipped: Vite only 
 - `flora/` — the forest, made from code (Blender, headless; the commands are in the files): the plants'
   sheet, the ground's tiles and the bark (`scripts/assets/flora_sheet.py`), the plants cut from the sheet
   (`flora.py`), the stones with their baked relief (`stones.py`). `scripts/assets/flora.mjs` packs them.
+  Spring's cherries and daffodils and everything of Easter's (`spring.glb`, its sheet `spring*.png`)
+  are made by `scripts/assets/spring.py` and packed by `spring.mjs`.
 - `audio/` — the original CC recordings from freesound.org (`<id>__<author>__<name>`).
   Edited and denoised copies live in `public/audio/`. The 144 MB forest field recording
   (`410357__felixblume__*`) is not committed; its processed loop is `public/audio/forest.mp3`.
   Theme loops (`docs/themes.md`) come from freesound previews (`<id>__<author>__<name>.mp3`),
   e.g. `457318__stek59__*` → `public/audio/autumn.mp3`, `505999__dblover__*` →
   `public/audio/winter.mp3`, `611277__xkeril__*` → `public/audio/snow/step0–5.mp3`,
-  `244517__cheeseheadburger__*` → `public/audio/xmas.mp3`, `363120__thewoodlandnomad__*` → `public/audio/brook.mp3`.
-  `public/audio/greensleeves.mp3` has no source here: `scripts/audio/greensleeves.mjs` plays it.
+  `244517__cheeseheadburger__*` → `public/audio/xmas.mp3`, `363120__thewoodlandnomad__*` → `public/audio/brook.mp3`,
+  `521035__smand__*` → `public/audio/nightingale.mp3`, `341675__squashy555__*` → `public/audio/blackbirds.mp3`.
+  `public/audio/greensleeves.mp3` and `sumer.mp3` have no source here: `scripts/audio/lute.mjs` plays them.
 
 The behavioural spec of the scene (the original prototype) is `docs/prototype/`.

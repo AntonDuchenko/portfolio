@@ -62,6 +62,9 @@ if (!gl_FrontFacing) {
  *  reads it). At 1 the shaded half of a gold crown was brown. */
 const LEAF_SHADE = .5;
 
+/** edgeOn for blossom: pale, a card's smeared petals show as bright stripes at a wider angle than leaves do */
+export const BLOSSOM_EDGE = .7;
+
 /** `wind`: the model's height, m, and how it sways (wind.ts); `edgeOn`: see leafy */
 export function foliage(m: Material, recolor = '', fade = .35, wind: [number, Sway] = [1.2, { reach: .04 }], edgeOn = .42) {
   const g = (m as MeshStandardMaterial).clone();

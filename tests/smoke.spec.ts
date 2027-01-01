@@ -14,33 +14,38 @@ test('gate explains the scene and becomes enterable', async ({ page }) => {
   expect(errors()).toEqual([]);
 });
 
-test('the scene opens without its people and animals', async ({ page }) => {
-  await page.route(/\/(patrons|animals)\.glb/, route => route.abort());
-  await page.goto('./?softgl&noguard&quality=low&seed=1');
+test('the scene opens without its people, its animals and the holiday\'s models', async ({ page }) => {
+  await page.route(/\/(patrons|animals|spring|easter)\.glb/, route => route.abort());
+  await page.goto('./?softgl&noguard&quality=low&seed=1&date=2027-03-24');
   await expect(page.locator('#enter')).toBeEnabled({ timeout: 120_000 });
   await expect(page.locator('#enter')).toHaveText(/^Take the trail( \(no sound\))?$/);
 });
 
 // the holidays' dressing is built from the kits, the sheet and its own shaders: none may keep the gate shut
-test('the scene opens on St Valentine\'s', async ({ page }) => {
-  const errors = collectErrors(page);
-  await virtualClock(page);
-  const tune = page.waitForResponse(/greensleeves\.mp3/);
-  await page.goto('./?softgl&noguard&quality=low&seed=1&date=2027-02-10');
-  await expect(page.locator('html')).toHaveAttribute('data-holiday', 'valentine');
-  await expect(page.locator('#enter')).toBeEnabled({ timeout: 120_000 });
-  await expect(page.locator('#enter')).toHaveText(/^Take the trail( \(no sound\))?$/);
-  expect((await tune).ok()).toBe(true);               // its own tune is there too
-  await page.locator('#enter').click();
-  await step(page, 20);                               // what moves runs only now: the pairs, the turf
-  expect(errors()).toEqual([]);
-});
+for (const { holiday, date, own } of [
+  { holiday: 'valentine', date: '2027-02-10', own: [/greensleeves\.mp3/] },
+  { holiday: 'easter', date: '2027-03-24', own: [/sumer\.mp3/, /low\/spring\.glb/, /low\/easter\.glb/] }   // over spring, its blossom too
+]) {
+  test(`the scene opens at ${holiday}`, async ({ page }) => {
+    const errors = collectErrors(page);
+    await virtualClock(page);
+    const files = own.map(file => page.waitForResponse(file));
+    await page.goto(`./?softgl&noguard&quality=low&seed=1&date=${date}`);
+    await expect(page.locator('html')).toHaveAttribute('data-holiday', holiday);
+    await expect(page.locator('#enter')).toBeEnabled({ timeout: 120_000 });
+    await expect(page.locator('#enter')).toHaveText(/^Take the trail( \(no sound\))?$/);
+    for (const file of files) expect((await file).ok()).toBe(true);   // its own tune and models are there too
+    await page.locator('#enter').click();
+    await step(page, 20);                             // what moves runs only now: the pairs, the turf
+    expect(errors()).toEqual([]);
+  });
+}
 
 // neither a model that never comes nor a holiday's tune that is missing keeps a visitor at the gate, or from the sound
 test('what the scene can do without does not hold it up', async ({ page }) => {
   await virtualClock(page);
   await page.route(/(animals|patrons)\.glb/, () => { /* never answered */ });
-  await page.route(/greensleeves\.mp3/, r => r.abort());
+  await page.route(/greensleeves\.mp3/, () => { /* never answered */ });
   const usual = page.waitForResponse(/\/music\.mp3/);
   await page.goto('./?softgl&noguard&quality=low&seed=1&date=2027-02-10');
   await expect(page.locator('#enter')).toBeEnabled({ timeout: 120_000 });
@@ -75,7 +80,7 @@ test('the scene hands over to the page', async ({ page }) => {
   await expect.poll(fullscreen).toBe(false);
   await page.locator('#fullscreen').click();
   await expect.poll(fullscreen).toBe(true);
-  await page.locator('#skip').click();                // → hold, door, flight
+  await page.locator('#skip').click();                // в†’ hold, door, flight
   // skip shortens the walk only: it is gone for the door and the flight
   await expect(page.locator('#skip')).toBeHidden();
 
@@ -143,7 +148,7 @@ async function flyToPage(page: Page) {
 
 /* The innkeeper starts from an IntersectionObserver, whose callbacks run only on a real
    rendering frame. Headless Chrome with software WebGL draws them rarely once the page is
-   still (measured 3–9 s here, over 30 s on CI); a pointer move asks for one (0.24 s). */
+   still (measured 3вЂ“9 s here, over 30 s on CI); a pointer move asks for one (0.24 s). */
 async function innkeeperSpeaks(page: Page) {
   let x = 0;
   await expect.poll(async () => {
@@ -156,7 +161,8 @@ test('replaying the scene silences the innkeeper until the next landing', async 
   const errors = collectErrors(page);
   await virtualClock(page);
   // ?noavatar: under swiftshader the avatar's shader compile blocks the page for 30 s+
-  await page.goto('./?softgl&noguard&noavatar&quality=low&seed=1');
+  // Easter: with the door open two in the hall tap eggs, and start over
+  await page.goto('./?softgl&noguard&noavatar&quality=low&seed=1&date=2027-03-24');
   await expect(page.locator('#enter')).toBeEnabled({ timeout: 120_000 });
   await page.locator('#enter').click();
   await step(page, 20);
@@ -186,7 +192,7 @@ test('linked files exist', async ({ request }) => {
     ['Anton-Duchenko-CV.pdf', 'application/pdf'], ['og.jpg', 'image/jpeg'], ['portrait.webp', 'image/webp'], ['portrait-far.webp', 'image/webp'],
     ['icon.svg', 'image/svg+xml'], ['apple-touch-icon.png', 'image/png'], ['sitemap.xml', 'xml'],
     ['models/forest.glb', ''], ['models/low/forest.glb', ''], ['models/narrator.glb', ''],
-    ['audio/forest.mp3', ''], ['audio/voice/line0.mp3', ''], ['audio/narrator/intro.mp3', '']
+    ['audio/forest.mp3', ''], ['audio/nightingale.mp3', ''], ['audio/blackbirds.mp3', ''], ['audio/voice/line0.mp3', ''], ['audio/narrator/intro.mp3', '']
   ]) {
     const r = await request.get(path);
     expect(r.status(), path).toBe(200);
