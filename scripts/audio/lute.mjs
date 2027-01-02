@@ -1,7 +1,7 @@
 /* The tavern's music for the holidays, on a lute played by code — plucked strings (a delay line each, after
    Karplus and Strong), a wooden body, a small room. No recording is used, so there is nothing to license; the
    tunes are nobody's: Greensleeves (16th century, St Valentine's) and Sumer is icumen in (England, mid-13th century,
-   Easter), a round and the oldest piece in six parts that we know, played as its manuscript asks: the second voice
+   Easter and 1 April), a round and the oldest piece in six parts that we know, played as its manuscript asks: the second voice
    begins when the first has come to its cross, over two more that repeat the ground.
 
      node scripts/audio/lute.mjs greensleeves|sumer        → public/audio/<tune>.mp3 (needs ffmpeg)

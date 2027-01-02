@@ -9,6 +9,7 @@ import { state } from '../state';
 import { BROOK } from '../scene/brookShape';
 import { active, look, sound } from '../theme/themes';
 import voiceLines from '../ui/voice-lines.json';
+import { cuckoo } from './cuckoo';
 import { actx, bedInput, fetchDecode, listener, markStarted, oneShot, voice } from './engine';
 
 /* The scene's sound.
@@ -107,9 +108,15 @@ function placed(buf: AudioBuffer, pos: { x: number; y: number; z: number },
   o.add(a); return a;
 }
 
+function cuckooCall(): AudioBuffer {
+  const wave = cuckoo(actx.sampleRate), buf = actx.createBuffer(1, wave.length, actx.sampleRate);
+  buf.copyToChannel(wave, 0); return buf;
+}
+
 function start(bufs: Buffers | null) {
   if (!bufs) return;
   B = bufs;
+  if (sound.cuckoo) B.owl0 = B.owl1 = B.owl2 = cuckooCall();
   beds = { forest: bed(B.forest, forestCut), music: bed(B.music, 380), wind: wind() };   // music: behind the door — muffled
   const torchSnd = new PositionalAudio(listener);
   torchSnd.setBuffer(B.fire); torchSnd.setLoop(true);
@@ -172,9 +179,11 @@ export function sfxStep() {
 }
 export function sfxDoor() { if (snd) { if (snd.door.isPlaying) snd.door.stop(); snd.door.play(); } }
 // whoosh peaks at 0.48 s, camera speed peaks about 1 s after the fly starts
-export function sfxWhoosh() { oneShot(B.whoosh, { gain: .85, delay: .55 }); }
+export function sfxWhoosh(gain: number) { oneShot(B.whoosh, { gain, delay: .55 }); }
 /** when the sheet first covers the viewport */
 export function sfxPaper() { oneShot(B.paper, { gain: .9 }); }
+/** 1 April: the hare's sheet flaps, louder with every gust, and tears off (`i` past the last: portal/curl.ts) */
+export function sfxFlap(i: number) { oneShot(B.paper, { gain: .4 + .2 * i, rate: 1.5 - .1 * i }); }
 
 /** Walk narration: dry, centred, not positional. One line at a time.
  *  Anton's own recordings (−24.8 LUFS) sit as loud on paper as the synthesised placeholder

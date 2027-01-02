@@ -210,6 +210,12 @@ def body():
         out.solid(tv, tf, (.27, .19, .115))
         cv, cf = skin(bones, [c for _, c in toes], lo, hi, .0022, 260)
         out.solid(cv, cf, (.012, .011, .012))
+    # the throat: under the head, until she flies at the visitor with it raised (1 April). Out of turn: no other feather moves
+    drawn = rng.bit_generator.state
+    p = scatter(v, f, lambda p: np.where((p[:, 1] > .45) & (p[:, 2] > -.02), .0195, 0))
+    k = len(p)
+    out.cards('breast', *lay(surface, p, V(0, -1, -.35) + (rng.random((k, 3)) - .5) * .34, .052 * (.8 + .4 * rng.random(k)), .035, .0015, .005, rows=3), tints(k, (1.05, 1., .95)))
+    rng.bit_generator.state = drawn
     return out.mesh('owl_body')
 
 

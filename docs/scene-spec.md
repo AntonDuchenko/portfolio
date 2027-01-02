@@ -119,7 +119,7 @@ reach + 2 m from the camera line, so branches never cross the path.
 
 Who lives here (the world was alive by ear only). Everything follows from the time and the
 camera's place, nothing draws from the layout's random stream (on St Valentine's the owl and the
-hare are pairs, with habits of their own: `docs/themes.md`):
+hare are pairs, on 1 April the owl lives in a cuckoo clock before the bridge and the hare runs ahead to the tavern: `docs/themes.md`):
 - **the owl** (`owl.ts`), an eagle owl feathered card by card, sits on the bridge's left handrail, at the crown. Her head follows the
   visitor, she blinks, bows as she hoots, and at 6.6 m drops off the rail and flies up the
   path ahead of them, over the tavern's roof and out of sight behind it (the wings open halfway first, then to their full reach). The
@@ -199,7 +199,7 @@ The poster and the resume are DOM, not textures.
   `#0d1626` / 0.028: everything faded to black). Retuned on purpose against references.
 - Sky (`src/scene/sky.ts`): a dome at the far plane — fog colour at the horizon to a dark
   zenith, hashed twinkling stars, a moon disc with a halo ahead-right of the walk (it hides
-  behind branches). Replaces the flat clear colour and the additive moon sprite.
+  behind branches; a cheese on 1 April). Replaces the flat clear colour and the additive moon sprite.
 - Warm cues: lantern glass emissive (the atlas' pale glass), halos in front of the lit
   windows, fireflies, a dim attic window behind the
   gable lattice, barrels, a crate and a bench in the yard.
@@ -250,15 +250,15 @@ All files in `public/audio`, MP3. Everything positional is mono.
 |---|---|---|
 | `forest.mp3` (stereo, 35 s loop) | Night bed | gain 0.55·(1−inside), lowpass 3.5 kHz — source is a tropical recording, the cut removes insects |
 | — | Wind | Synthesised pink noise, bandpass 380 Hz Q 0.55, LFO 0.06 Hz ±230 Hz, gain 0.06·gust·(1−inside) |
-| `music.mp3` (stereo, 5.3 s loop; St Valentine's `greensleeves.mp3`, 30.2 s, Easter's `sumer.mp3`, 28.8 s) | Tavern music | audible from 48 m, lowpass 380 Hz → 14 kHz (exponential) as doors open |
+| `music.mp3` (stereo, 5.3 s loop; St Valentine's `greensleeves.mp3`, 30.2 s, Easter's and 1 April's `sumer.mp3`, 28.8 s) | Tavern music | audible from 48 m, lowpass 380 Hz → 14 kHz (exponential) as doors open |
 | `fire.mp3` (mono, 6 s loop) | Torch | positional, ref 1.1, rolloff 1.7, vol 0.8 — denoised, do not re-layer raw copies |
 | `fire.mp3` | Hearth | positional, playback 0.72, ref 3.2, rolloff 1.1, vol 1.4·inside |
 | `step0–5.mp3` | Footsteps | one per `floor(stride / π)`, never the same twice in a row, rate 0.92–1.08, gain 0.5–0.75, pan ±0.2 alternating |
-| `owl0–2.mp3` | Distant owls | 3 per walk, first at 9 s then every 13–22 s, gain 0.32, pan ±0.7, lowpass 2.2 kHz; the first is the owl on the bridge: gain 0.42, pan −0.12, lowpass 3.6 kHz (St Valentine's: a duet, his at rate 0.84 and pan +0.12, hers at 1.1 after 2.3 s) |
+| `owl0–2.mp3` | Distant owls | 3 per walk, first at 9 s then every 13–22 s, gain 0.32, pan ±0.7, lowpass 2.2 kHz; the first is the owl on the bridge: gain 0.42, pan −0.12, lowpass 3.6 kHz (St Valentine's: a duet, his at rate 0.84 and pan +0.12, hers at 1.1 after 2.3 s; 1 April: all of them say "cuckoo", synthesised in `audio/cuckoo.ts`) |
 | `sign0–2.mp3` | Tavern sign creak | positional at the sign, every 3.5–8 s while outside |
 | `door.mp3` | Latch + creak | positional at the door, on `open` start |
 | `whoosh.mp3` | Fly accent | on `fly` start, delayed 0.55 s (its peak at 0.48 s meets max camera speed ~1 s in) |
-| `paper.mp3` | Entering the poster | once, when the sheet covers the viewport |
+| `paper.mp3` | Entering the poster | once, when the sheet covers the viewport; 1 April: also with each gust at the hare's sheet and as it tears off (`sfxFlap`), and the whoosh at 0.4, not 0.85 |
 | `voice/line<i>.mp3` (mono, 24 kHz) | Narration | dry, centred, gain 1.1; one line at a time. Placeholder synthesised with Kokoro (`scripts/voice`) |
 
 Entry requires a click (browser autoplay policy). The gate also hides decoding time.
@@ -270,6 +270,6 @@ Entry requires a click (browser autoplay policy). The gate also hides decoding t
   edges): door lintel filler, sill,
   notice post, hearth and its mantel, bar top. The kits have no fireplace or notice board.
 - Poster copy. (The resume content behind it is real, from the CV.)
-- The tavern sign and the board over the door are canvas textures («TAVERN», «ALE · STEW · BEDS»).
+- The tavern sign and the board over the door are canvas textures («TAVERN», «ALE · STEW · BEDS»; on 1 April the sign is upside down and the board says «THE WORLD TURNED UPSIDE DOWN»).
 - Narration is a synthesised placeholder (Kokoro `bm_george`); copy and voice are placeholders.
 - Owls: first at 9 s, then every 13–22 s — with the ~32 s walk only two of the three play.

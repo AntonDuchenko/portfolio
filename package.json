@@ -8,7 +8,7 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit && tsc -p tests --noEmit",
-    "assets": "node scripts/assets/build.mjs && node scripts/assets/flora.mjs && node scripts/assets/spring.mjs && node scripts/assets/patrons.mjs && node scripts/assets/animals.mjs",
+    "assets": "node scripts/assets/build.mjs && node scripts/assets/flora.mjs && node scripts/assets/spring.mjs && node scripts/assets/clock.mjs && node scripts/assets/patrons.mjs && node scripts/assets/animals.mjs",
     "test": "playwright test",
     "lint": "eslint ."
   },

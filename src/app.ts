@@ -3,12 +3,13 @@ import { Color, type Group } from 'three';
 import { track, trackChapters } from './analytics';
 import { listener, setOnSite } from './audio/engine';
 import {
-  loadAudio, resetAudio, resumeAndStart, sfxDoor, sfxPaper, sfxStep, sfxWhoosh, updateAudio, voiceName
+  loadAudio, resetAudio, resumeAndStart, sfxDoor, sfxFlap, sfxPaper, sfxStep, sfxWhoosh, updateAudio, voiceName
 } from './audio/scene';
 import { camera } from './camera/camera';
 import { advance, placeCamera, stepDue, type TimelineHooks } from './camera/timeline';
 import * as C from './config';
-import { cfg, EYE, FOG_IN, FOG_OUT, GATE_Z, SPEED, STOP_AT, T_HOLD } from './config';
+import { cfg, EYE, FOG_IN, FOG_OUT, GATE_Z, SPEED, STOP_AT, T_FLY, T_HOLD } from './config';
+import { hangFalseSheet, moveFalseSheet } from './portal/falseSheet';
 import { crossfade, layoutPane, maskDoor, posterCoversScreen, warmPage } from './portal/portal';
 import { loadAnimals } from './scene/animals';
 import { loadKits, loadThemeKits } from './scene/assets';
@@ -20,6 +21,7 @@ import { buildFireflies, updateFireflies } from './scene/fireflies';
 import { buildLeaves, updateLeaves } from './scene/leaves';
 import { buildWildlife, updateWildlife } from './scene/wildlife';
 import { buildXmas, updateXmas } from './scene/xmas';
+import { buildClock, offTheClock } from './scene/clock';
 import { offTheHare } from './scene/hare';
 import { buildHarvest } from './scene/harvest';
 import { buildSweethearts } from './scene/sweethearts';
@@ -36,6 +38,7 @@ import { addGlobalLights, LEGACY, setMoon, torch, updateFires, updateTorch, warm
 import { buildSky, updateSky } from './scene/sky';
 import { buildOwl, updateOwl } from './scene/owl';
 import { buildPatrons, loadPatrons, updatePatrons } from './scene/patrons';
+import { buildNotice } from './scene/notice';
 import { buildPost, noticeGlow } from './scene/post';
 import { fog, renderer, scene, time } from './scene/stage';
 import { gradeBuildingKits, nightGrade } from './scene/grade';
@@ -48,6 +51,7 @@ import { buildTerrain, surfaceY } from './scene/terrain';
 import { resetRun, state } from './state';
 import { el } from './ui/dom';
 import { inkHero } from './site/site';
+import { look } from './theme/themes';
 import { initSoundControls } from './ui/sound';
 import { enterFullscreen, initFullscreen, leaveFullscreen } from './ui/fullscreen';
 import { preloadNarrator, resetNarrator, startNarrator } from './site/narrator';
@@ -61,6 +65,7 @@ buildSky();
 buildTerrain();
 initTune();
 setMoon(1);
+void hangFalseSheet();
 
 // the poster's own light, in legacy units (was 2.2 × the old hall level 1.3)
 const NOTICE_GLOW = 2.86;
@@ -70,7 +75,7 @@ const chrome = [el.scene, el.vignette, el.skip, ...(tuneEnabled ? [el.tune] : []
 let withSound = false, replays = 0;
 
 function land(via: 'scene' | 'fps_guard') {
-  state.phase = 'done';
+  state.phase = 'done'; el.site.style.opacity = '1';   // also when the FPS guard gives up: the crossfade never ran
   document.body.classList.add('landed'); el.portal.style.clipPath = 'none';
   chrome.forEach(e => e.classList.add('hidden')); el.volume.classList.add('hidden'); el.fullscreen.classList.add('hidden');
   leaveFullscreen();                      // full screen is for the scene; the page reads in the window
@@ -110,8 +115,8 @@ const phases: TimelineHooks = {
   walk: updateLines,
   arrive() { el.skip.classList.add('hidden'); },
   open() { setLine(null); el.portal.classList.add('on'); sfxDoor(); track('door_opened'); },
-  fly() { state.torchLeft = torch.position.clone(); sfxWhoosh(); },
-  land() { el.site.style.opacity = '1'; land('scene'); }
+  fly() { state.torchLeft = torch.position.clone(); sfxWhoosh(look.upsideDown ? .4 : .85); },   // 1 April: not over the paper
+  land() { land('scene'); }
 };
 
 /* ── loop ────────────────────────────────────────────────────────── */
@@ -178,6 +183,8 @@ function frame() {
   let hidden3d = false;
   if (state.phase === 'open' || state.phase === 'fly') {
     const sc = layoutPane();
+    const stir = moveFalseSheet(state.phase === 'fly' ? T_FLY + state.pt : state.pt);
+    if (stir >= 0) sfxFlap(stir);
     // the sheet covers the screen: the page takes over (once per run)
     if (crossfade(sc) && !state.handedOver) { state.handedOver = true; sfxPaper(); inkHero(); }
     if (camZ > GATE_Z + .3) maskDoor(state.doorAngle);
@@ -228,7 +235,7 @@ void Promise.all([kits, loadAudio(), loadPatrons(kits), loadAnimals(kits), loadT
   state.walkLen = SPEED * walkTime;
   state.startZ = STOP_AT + state.walkLen;
   // what is strewn along the walk keeps clear of winter's lanterns and the hare, and out of the brook
-  const offHare = offTheHare(state.startZ), byHare = (x: number, z: number) => offTheTrail(x, z) && offHare(x, z);
+  const offHare = offTheHare(state.startZ), byHare = (x: number, z: number) => offTheTrail(x, z) && offHare(x, z) && offTheClock(x, z);
   const lamps = wayLightSpots(state.startZ), byLamps = clearOf(lamps);
   const onLand = (x: number, z: number) => byLamps(x, z) && dry(x, z, .3);
   const open = (x: number, z: number) => onLand(x, z) && byHare(x, z);
@@ -244,7 +251,7 @@ void Promise.all([kits, loadAudio(), loadPatrons(kits), loadAnimals(kits), loadT
   const front = buildFacade();
   const hall = buildHall();
   buildPost(hall);
-  const people = buildPatrons(hall.inside);
+  const people = buildPatrons(hall.inside, hall.ceiling);
   buildWayLights(front, lamps);
   buildBrook(front);                                  // the brook across the walk, its bridge and banks
   buildXmas(front);                                   // the holiday's dressing, outside and in
@@ -252,11 +259,14 @@ void Promise.all([kits, loadAudio(), loadPatrons(kits), loadAnimals(kits), loadT
   buildSweethearts(front, hall.inside, clumps);
   buildFlowers(clumps);                               // spring: daffodils by the track
   buildEaster(state.startZ, hall.inside, eggs);
-  buildOwl(); buildWildlife(state.startZ, bushes, boulders);          // who else is out tonight
+  buildNotice(front, state.startZ);
+  buildClock();
+  buildOwl();                                         // who else is out tonight
+  const barkeep = buildWildlife(state.startZ, bushes, boulders, hall.inside);
   buildFrost(front, state.startZ);                    // winter: icicles, snow banks
   buildShadows();                                     // every contact shadow added above, one draw call
   // static batching: one draw call per material for the building and its props
-  const mf = mergeStatic(front, [...leaves.map(l => l.pivot), sign]), mh = mergeStatic(hall.tav), mi = mergeStatic(hall.inside, people);
+  const mf = mergeStatic(front, [...leaves.map(l => l.pivot), sign]), mh = mergeStatic(hall.tav), mi = mergeStatic(hall.inside, [...people, ...barkeep]);
   mergeStatic(sign);                                  // the swinging sign batched on its own pivot
   console.info(`merged meshes: facade ${mf.before} → ${mf.after}, hall ${mh.before} → ${mh.after}, inside ${mi.before} → ${mi.after}`);
   batchSprites(scene);                                // glow sprites: one draw call per kind

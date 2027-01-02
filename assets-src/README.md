@@ -19,7 +19,10 @@ Raw material the build is made from. Kept in the repo, never shipped: Vite only 
   sheet, the ground's tiles and the bark (`scripts/assets/flora_sheet.py`), the plants cut from the sheet
   (`flora.py`), the stones with their baked relief (`stones.py`). `scripts/assets/flora.mjs` packs them.
   Spring's cherries and daffodils and everything of Easter's (`spring.glb`, its sheet `spring*.png`)
-  are made by `scripts/assets/spring.py` and packed by `spring.mjs`.
+  are made by `scripts/assets/spring.py` and packed by `spring.mjs`; 1 April's cuckoo clock (`clock.glb`, its wood
+  `clock.png`) by `clock.py` and `clock.mjs`.
+- `portrait/` — `hare.jpg`, the scene's own hare, a frame of the scene taken by hand (it has no generator): the face on 1 April's WANTED
+  (`scripts/portrait/engrave.mjs assets-src/portrait/hare.jpg --hare`). The photo behind the real portrait is never here.
 - `audio/` — the original CC recordings from freesound.org (`<id>__<author>__<name>`).
   Edited and denoised copies live in `public/audio/`. The 144 MB forest field recording
   (`410357__felixblume__*`) is not committed; its processed loop is `public/audio/forest.mp3`.

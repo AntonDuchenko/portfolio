@@ -15,8 +15,8 @@ test('gate explains the scene and becomes enterable', async ({ page }) => {
 });
 
 test('the scene opens without its people, its animals and the holiday\'s models', async ({ page }) => {
-  await page.route(/\/(patrons|animals|spring|easter)\.glb/, route => route.abort());
-  await page.goto('./?softgl&noguard&quality=low&seed=1&date=2027-03-24');
+  await page.route(/\/(patrons|animals|spring|easter|clock)\.glb/, route => route.abort());
+  await page.goto('./?softgl&noguard&quality=low&seed=1&date=2027-03-24&fools=1');
   await expect(page.locator('#enter')).toBeEnabled({ timeout: 120_000 });
   await expect(page.locator('#enter')).toHaveText(/^Take the trail( \(no sound\))?$/);
 });
@@ -29,12 +29,12 @@ for (const { holiday, date, own } of [
   test(`the scene opens at ${holiday}`, async ({ page }) => {
     const errors = collectErrors(page);
     await virtualClock(page);
-    const files = own.map(file => page.waitForResponse(file));
+    const files = own.map(file => page.waitForRequest(file));   // asked for, not answered: on a busy machine the sound gives up on a slow one
     await page.goto(`./?softgl&noguard&quality=low&seed=1&date=${date}`);
     await expect(page.locator('html')).toHaveAttribute('data-holiday', holiday);
     await expect(page.locator('#enter')).toBeEnabled({ timeout: 120_000 });
     await expect(page.locator('#enter')).toHaveText(/^Take the trail( \(no sound\))?$/);
-    for (const file of files) expect((await file).ok()).toBe(true);   // its own tune and models are there too
+    await Promise.all(files);                         // its own tune and models are there too
     await page.locator('#enter').click();
     await step(page, 20);                             // what moves runs only now: the pairs, the turf
     expect(errors()).toEqual([]);
@@ -58,7 +58,7 @@ test('what the scene can do without does not hold it up', async ({ page }) => {
 test('the scene hands over to the page', async ({ page }) => {
   const errors = collectErrors(page);
   await virtualClock(page);
-  await page.goto('./?softgl&noguard&quality=low&seed=1');
+  await page.goto('./?softgl&noguard&quality=low&seed=1&date=2027-07-10');   // on 1 April itself the joke would be there
   await expect(page.locator('#enter')).toBeEnabled({ timeout: 120_000 });
   await page.locator('#enter').click();
   await step(page, 20);                               // a second of the walk
@@ -96,6 +96,7 @@ test('the scene hands over to the page', async ({ page }) => {
   }
   expect(clipped, 'door mask was applied').toBe(true);
   expect(landed, 'landed on the page within 20 s of scene time').toBe(true);
+  await expect(page.locator('#falseSheet'), 'the joke is for 1 April').toHaveCount(0);
 
   await expect(page.locator('#site')).toHaveCSS('opacity', '1');
   await expect(page.locator('#scene')).toBeHidden();
@@ -161,8 +162,8 @@ test('replaying the scene silences the innkeeper until the next landing', async 
   const errors = collectErrors(page);
   await virtualClock(page);
   // ?noavatar: under swiftshader the avatar's shader compile blocks the page for 30 s+
-  // Easter: with the door open two in the hall tap eggs, and start over
-  await page.goto('./?softgl&noguard&noavatar&quality=low&seed=1&date=2027-03-24');
+  // Easter: with the door open two in the hall tap eggs, and start over; and 1 April over it, all that runs away
+  await page.goto('./?softgl&noguard&noavatar&quality=low&seed=1&date=2027-03-24&fools=1');
   await expect(page.locator('#enter')).toBeEnabled({ timeout: 120_000 });
   await page.locator('#enter').click();
   await step(page, 20);
@@ -187,11 +188,56 @@ test('replaying the scene silences the innkeeper until the next landing', async 
   expect(errors()).toEqual([]);
 });
 
+test('on 1 April the hare\'s notice hangs over the real one and is off it before the page opens', async ({ page }) => {
+  const errors = collectErrors(page);
+  await virtualClock(page);
+  const files = [/sumer\.mp3/, /portrait-hare\.webp/, /low\/clock\.glb/].map(file => page.waitForRequest(file));
+  await page.goto('./?softgl&noguard&noavatar&quality=low&seed=1&date=2027-04-01');
+  await expect(page.locator('#enter')).toBeEnabled({ timeout: 120_000 });
+  await expect(page.locator('#enter')).toHaveText(/^Take the trail( \(no sound\))?$/);
+  await Promise.all(files);
+  await page.locator('#enter').click();
+  await step(page, 20);
+
+  const sheet = page.locator('#falseSheet');
+  await page.locator('#skip').click();
+  for (let i = 0; i < 20 && !await page.evaluate(() => document.getElementById('portal')!.classList.contains('on')); i++) await step(page, 10);
+  await step(page, 2);
+  await expect(sheet).toBeVisible();
+  // s of the real one alone, before the page shows through
+  const alone = await page.evaluate(() => {
+    const { __step: tick } = window as unknown as { __step: (n: number) => void }, site = document.getElementById('site')!, notice = document.getElementById('falseSheet')!;
+    const frames = (until: () => boolean) => { let n = 0; while (!until() && n < 200) { tick(1); n++; } return n; };
+    return frames(() => notice.style.display === 'none') < 200 ? frames(() => +site.style.opacity >= .1) / 20 : -1;
+  });
+  expect(alone).toBeGreaterThan(.6);
+  await expect(page.locator('#poster .name')).toHaveText('Anton Duchenko');
+  await flyToPage(page);
+  await expect(sheet).toBeHidden();
+  expect(errors()).toEqual([]);
+});
+
+// the page's opacity came with the crossfade alone: a visitor the guard let off the scene stood before a black page
+test('a device too slow for the scene gets the page', async ({ page }) => {
+  await virtualClock(page);
+  await page.goto('./?softgl&noavatar&quality=low&seed=1');
+  await expect(page.locator('#enter')).toBeEnabled({ timeout: 120_000 });
+  await page.locator('#enter').click();
+  const landed = await page.evaluate(() => {
+    const w = window as unknown as { __step: (n: number, ms?: number) => void };
+    for (let i = 0; i < 200 && !document.body.classList.contains('landed'); i++) w.__step(1, 250);   // 4 fps
+    return document.body.classList.contains('landed');
+  });
+  expect(landed).toBe(true);
+  await expect(page.locator('#site')).toHaveCSS('opacity', '1');
+});
+
 test('linked files exist', async ({ request }) => {
   for (const [path, type] of [
-    ['Anton-Duchenko-CV.pdf', 'application/pdf'], ['og.jpg', 'image/jpeg'], ['portrait.webp', 'image/webp'], ['portrait-far.webp', 'image/webp'],
+    ['Anton-Duchenko-CV.pdf', 'application/pdf'], ['og.jpg', 'image/jpeg'], ['portrait.webp', 'image/webp'], ['portrait-far.webp', 'image/webp'], ['portrait-hare.webp', 'image/webp'],
     ['icon.svg', 'image/svg+xml'], ['apple-touch-icon.png', 'image/png'], ['sitemap.xml', 'xml'],
     ['models/forest.glb', ''], ['models/low/forest.glb', ''], ['models/narrator.glb', ''],
+    ['models/low/spring.glb', ''], ['models/low/easter.glb', ''], ['models/low/clock.glb', ''], ['audio/greensleeves.mp3', ''], ['audio/sumer.mp3', ''],
     ['audio/forest.mp3', ''], ['audio/nightingale.mp3', ''], ['audio/blackbirds.mp3', ''], ['audio/voice/line0.mp3', ''], ['audio/narrator/intro.mp3', '']
   ]) {
     const r = await request.get(path);

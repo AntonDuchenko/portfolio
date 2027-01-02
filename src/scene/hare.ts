@@ -1,7 +1,9 @@
-import { DynamicDrawUsage, Group, InstancedMesh, Matrix4, Mesh, MeshStandardMaterial, Vector3 } from 'three';
+import { CatmullRomCurve3, DynamicDrawUsage, Group, InstancedMesh, Matrix4, Mesh, MeshStandardMaterial, type Object3D, Vector3 } from 'three';
+import { D, FLOOR_Y, GATE_Z } from '../config';
 import { Q } from '../quality';
 import { look } from '../theme/themes';
 import { animalPart, litAsCoat, poseIndex, wet } from './animals';
+import { BRIDGE, BROOK, deckY } from './brookShape';
 import { gapAt } from './forest';
 import { castsNone } from './shadowMaps';
 import { addShadow, moveShadow } from './shadows';
@@ -22,7 +24,7 @@ import type { Item } from './undergrowth';
 
 /** m of open ground round it (app.ts keeps the stones and plants out) */
 const HARE_ROOM = look.sweethearts ? 1.4 : 1.1, SIGHT = 5;
-const HARE_AT = 25;                                 // m into the walk
+const HARE_AT = 25, HARE_SIDE = 1.6;                // m into the walk, to the right of the track's middle
 const NOTICES = look.sweethearts ? 11 : 17, BOLTS = 9;   // m between it and the visitor (the pair is busy with each other)
 const SITS = -1.75, SIZE = 1.12;                    // rad: side-on to the visitor; a big one
 
@@ -47,6 +49,16 @@ const LATE = .5, TURNS = .4, HOP = .13;             // s, s, m
 const DOE = 1.06, SHED = .95;                       // her size; how far her white coat has gone
 const SPARS = 19, BLOWS = 4.5;                      // m between them and the visitor; a second
 const LEANS = .13;                                  // rad: she at him, he away
+
+/* 1 April: it does not run from the visitor but ahead of them, down the track, over the bridge and round the
+   tavern's corner, clear of the barrel and the crate there. By the time they come in it keeps the bar. */
+const DASH = 3.6, WHEELS = .32;                     // m/s: they walk at 2.3; s: it has further to turn before it runs
+const ON_TRACK = .5, TO_TRACK = 5, STRIDE_ROOM = .8;   // m: to the right of the track's middle; on, by then it is there; kept clear beside it
+const CORNER = [[-4.9, 3], [-3.6, -8]] as const;    // x; m before the facade: along the wall, which hides it from the track
+const PLANKS = .06;                                 // m, laid on the deck's arc (brook.ts)
+/** behind the counter (its top at 1.09), the paws over its edge; what it stands on is out of sight */
+const AT_BAR = new Vector3(-1.25, FLOOR_Y + .39, D(12.62)), WIPES = 1.1;   // a second
+const BIG = 1.55, LIT = 2.4;                        // ×: its size and its coat's light: back there, by one candle, it was lost
 
 const SHELLS = Q.tier === 'high' ? 22 : 10;
 const LONGEST = .03;                                // m, as in hare.py
@@ -87,7 +99,7 @@ const HAIRS = /* glsl */`
     smoothstep(.1, .45, h));
   hair *= 1. - (1. - winter) * .75 * mix(step(.62, one), .38, away) * smoothstep(.55, .8, h);
   // little light at the roots; snow-white hair passes it on
-  diffuseColor.rgb = hair * (.78 + .44 * tuft) * mix(1., .72 + .56 * broad, 1. - winter) * mix(.5 + .35 * winter, 1., smoothstep(0., .7, h)) * NIGHT;
+  diffuseColor.rgb = hair * (.78 + .44 * tuft) * mix(1., .72 + .56 * broad, 1. - winter) * mix(.5 + .35 * winter, 1., smoothstep(0., .7, h)) * vec3(.8, .8, .82) * uLit;
   if (vFur.x < .02) diffuseColor.rgb = vColor.rgb;                                        // bare: nose, eyelids
   coatThin = h * step(.02, vFur.x);
 #ifdef HAS_SHELLS
@@ -104,7 +116,7 @@ const HAIRS = /* glsl */`
 }`;
 const NOISE = /* glsl */`
 varying vec3 vFur, vRest, vUpright;
-uniform float uShed;
+uniform float uShed, uLit;
 float furHash(vec3 p) { p = fract(p * .3183099 + .1); p *= 17.; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
 float fur3(vec3 p) {
   vec3 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
@@ -112,13 +124,13 @@ float fur3(vec3 p) {
     mix(mix(furHash(i + vec3(0,0,1)), furHash(i + vec3(1,0,1)), f.x), mix(furHash(i + vec3(0,1,1)), furHash(i + vec3(1,1,1)), f.x), f.y), f.z);
 }`;
 
-function fur(shells: boolean, shed: number) {
+function fur(shells: boolean, shed: number, lit: number) {
   const m = new MeshStandardMaterial({ vertexColors: true, roughness: 1, transparent: shells, depthWrite: !shells });
-  const defs = `#define LONGEST ${LONGEST}\n#define HAIR ${HAIR}\n#define WINTER ${look.snow ? '1.' : '0.'}\n#define NIGHT vec3(.8, .8, .82)\n${shells ? '#define HAS_SHELLS\n' : ''}`
+  const defs = `#define LONGEST ${LONGEST}\n#define HAIR ${HAIR}\n#define WINTER ${look.snow ? '1.' : '0.'}\n${shells ? '#define HAS_SHELLS\n' : ''}`
     + `#define SHELL_H ${shells ? `(float(gl_InstanceID + 1) / ${SHELLS}.)` : '0.'}\n`;
   m.customProgramCacheKey = () => `fur${shells}`;
   m.onBeforeCompile = sh => {
-    sh.uniforms.uShed = { value: shed };
+    sh.uniforms.uShed = { value: shed }; sh.uniforms.uLit = { value: lit };
     sh.vertexShader = defs + 'varying vec3 vFur, vRest, vUpright;\n' + sh.vertexShader.replace('#include <morphtarget_vertex>', GROW);
     sh.fragmentShader = defs + litAsCoat(sh.fragmentShader).replace('#include <color_fragment>', HAIRS).replace('void main() {', NOISE + '\nvoid main() {');
   };
@@ -132,8 +144,13 @@ interface Seat {
   /** −1: mirrored, so that it looks round over its other shoulder */
   hand: 1 | -1;
 }
-interface Hare extends Seat { root: Group; poses: number[]; patch: number }
+interface Hare extends Seat {
+  root: Group; poses: number[]; patch: number;
+  /** the way it runs, where that is settled beforehand */
+  trail: CatmullRomCurve3 | null;
+}
 const hares: Hare[] = [];
+let barkeep: Pick<Hare, 'root' | 'poses'> | null = null;
 let pose: Record<string, number> = {}, boulders: readonly Item[] = [], bolted = -1, heading = 0;
 
 /** false where a stone or a flower would stand in the hare, or in spring, when there is a nest to see,
@@ -142,29 +159,42 @@ export function offTheHare(startZ: number): (x: number, z: number) => boolean {
   const at = hareSpot(startZ), sight = look.blossom ? SIGHT : 0;
   return (x, z) => {
     const s = Math.min(Math.max(z - at.z, 0), sight);   // the line leaves it towards the track, a metre in 6
+    if (look.upsideDown && z < at.z && z > at.z - TO_TRACK) {                             // its way to the track (trailHome)
+      const way = pathX(z) + HARE_SIDE + (ON_TRACK - HARE_SIDE) * (at.z - z) / TO_TRACK;
+      if (Math.abs(x - way) < STRIDE_ROOM) return false;
+    }
     return Math.hypot(x - at.x + s / 6, z - at.z - s) > HARE_ROOM;
   };
 }
 
 /** where it sits (the pair: the middle between them) */
-export function hareSpot(startZ: number) { const z = startZ - HARE_AT; return { x: pathX(z) + 1.6, z }; }
+export function hareSpot(startZ: number) { const z = startZ - HARE_AT; return { x: pathX(z) + HARE_SIDE, z }; }
 
 function seats(startZ: number): Seat[] {
-  const { x, z } = hareSpot(startZ), alone: Seat = { from: new Vector3(x, 0, z), sits: SITS, size: SIZE, shed: 0, late: 0, crouch: CROUCH, hop: 0, hand: 1 };
+  const { x, z } = hareSpot(startZ), alone: Seat = { from: new Vector3(x, 0, z), sits: SITS, size: SIZE, shed: 0, late: 0, crouch: look.upsideDown ? WHEELS : CROUCH, hop: 0, hand: 1 };
   if (!look.sweethearts) return [alone];
   return [{ ...alone, from: new Vector3(x + APART, 0, z), size: SIZE * DOE, shed: SHED },
     { ...alone, from: new Vector3(x - APART, 0, z + NEARER), sits: -SITS - 2 * Math.PI, late: LATE, crouch: TURNS, hop: HOP, hand: -1 }];   // −2π: he turns away from the visitor
 }
 
-export function buildHare(startZ: number, stones: readonly Item[]) {
+/** Returns the one in the hall, if there is one: it stays out of the static batch there. */
+export function buildHare(startZ: number, stones: readonly Item[], inside: Group): Object3D[] {
   const body = animalPart('hare'), eyes = animalPart('hare_eyes');
-  if (!body || !eyes) return;
+  if (!body || !eyes) return [];
   pose = poseIndex('hare'); boulders = stones;
   const gloss = wet(new MeshStandardMaterial({ vertexColors: true }));
-  for (const seat of seats(startZ)) hares.push(standing(seat, new InstancedMesh(body, fur(true, seat.shed), SHELLS), new Mesh(body, fur(false, seat.shed)), new Mesh(eyes, gloss)));
+  const standing = (shed: number, lit = 1) => stand(new InstancedMesh(body, fur(true, shed, lit), SHELLS), new Mesh(body, fur(false, shed, lit)), new Mesh(eyes, gloss));
+  for (const seat of seats(startZ)) {
+    const hare = standing(seat.shed); scene.add(hare.root);
+    hares.push({ ...seat, ...hare, patch: addShadow({ x: seat.from.x, z: seat.from.z, rx: .34, k: .75 }), trail: look.upsideDown ? trailHome(seat.from) : null });
+  }
+  if (!look.upsideDown) return [];
+  barkeep = standing(0, LIT); inside.add(barkeep.root);
+  barkeep.root.position.copy(AT_BAR); barkeep.root.rotation.y = .1; barkeep.root.scale.setScalar(SIZE * BIG);
+  return [barkeep.root];
 }
 
-function standing(seat: Seat, coat: InstancedMesh, skin: Mesh, eyes: Mesh): Hare {
+function stand(coat: InstancedMesh, skin: Mesh, eyes: Mesh): Pick<Hare, 'root' | 'poses'> {
   const still = new Matrix4();
   coat.instanceMatrix.setUsage(DynamicDrawUsage);
   for (let i = 0; i < SHELLS; i++) coat.setMatrixAt(i, still);
@@ -173,8 +203,16 @@ function standing(seat: Seat, coat: InstancedMesh, skin: Mesh, eyes: Mesh): Hare
   for (const m of parts) { m.morphTargetInfluences = poses; m.receiveShadow = true; }
   const root = new Group(); root.name = 'hare'; root.add(...parts);
   root.traverse(castsNone);                        // it runs: a baked shadow would stay behind
-  scene.add(root);
-  return { ...seat, root, poses, patch: addShadow({ x: seat.from.x, z: seat.from.z, rx: .34, k: .75 }) };
+  return { root, poses };
+}
+
+/** ahead of the visitor to the tavern */
+function trailHome(from: Vector3): CatmullRomCurve3 {
+  const points = [from];
+  for (let z = from.z - TO_TRACK; z > GATE_Z + 9; z -= 5) points.push(new Vector3(pathX(z) + ON_TRACK, 0, z));
+  const trail = new CatmullRomCurve3([...points, ...CORNER.map(([x, before]) => new Vector3(x, 0, GATE_Z + before))]);
+  trail.arcLengthDivisions = points.length * 20;    // every 25 cm or so: its feet go by the metres run
+  return trail;
 }
 
 /** the way out that keeps clear of the trunks and stones standing there now (the pair: for both, side by side) */
@@ -190,13 +228,28 @@ function wayOut(): number {
   return HEADINGS.reduce((best, a) => room(a) > room(best) ? a : best);
 }
 
-/** m run, `t` s after the crouch */
-function ran(t: number): number {
+/** m run, `t` s after the crouch, at `lope` m/s in the end */
+function ran(t: number, lope: number): number {
   if (t < PUSH) return PUSHED * (t / PUSH) ** 2;
-  return PUSHED + LOPE * (t - PUSH) - (LOPE - START) * GETS_GOING * (1 - Math.exp((PUSH - t) / GETS_GOING));
+  return PUSHED + lope * (t - PUSH) - (lope - START) * GETS_GOING * (1 - Math.exp((PUSH - t) / GETS_GOING));
 }
 
+const at = new Vector3(), along = new Vector3();
+/** `way` m out: where it is and which way it faces (rad, counted down from 0 like HEADINGS) */
+function onItsWay({ from, trail }: Hare, way: number) {
+  if (!trail) return { x: from.x + Math.sin(heading) * way, z: from.z + Math.cos(heading) * way, facing: heading };
+  const u = way / trail.getLength();
+  trail.getPointAt(u, at); trail.getTangentAt(u, along);
+  const facing = Math.atan2(along.x, along.z);
+  return { x: at.x, z: at.z, facing: facing > 0 ? facing - 2 * Math.PI : facing };
+}
+
+/** the ground, or the bridge where it carries the track */
+const onBridge = (x: number, z: number) => Math.abs(z - BROOK.z) < BRIDGE.half && Math.abs(x) < BRIDGE.width / 2;
+const footing = (x: number, z: number) => onBridge(x, z) ? Math.max(surfaceY(x, z), deckY(z - BROOK.z) + PLANKS) : surfaceY(x, z);
+
 export function updateHare(t: number, dt: number, camZ: number) {
+  if (barkeep) keepBar(barkeep.poses, t);
   const first = hares[0];
   if (!first) return;
   if (camZ > first.from.z + BOLTS) bolted = -1;
@@ -208,10 +261,17 @@ export function updateHare(t: number, dt: number, camZ: number) {
   for (const hare of hares) moveHare(hare, hare === first ? t : t + 2.3, camZ, spar);   // their ears don't twitch as one
 }
 
+/** up on its hind legs, wiping the counter with one paw and the other */
+function keepBar(poses: number[], t: number) {
+  const left = .5 + .35 * Math.sin(t * WIPES * 2 * Math.PI);
+  for (const [name, i] of Object.entries(pose)) poses[i] = name === 'boxl' ? left : name === 'boxr' ? 1 - left : 0;
+}
+
 /** `spar`, 0…1: up on the hind legs, boxing */
-function moveHare({ root, poses, from, sits, size, late, crouch, hop, hand, patch }: Hare, t: number, camZ: number, spar: number) {
-  const off = Math.max(0, bolted - late), down = smooth(off / crouch), way = ran(Math.max(0, off - crouch));
-  root.visible = way < RUN;
+function moveHare(hare: Hare, t: number, camZ: number, spar: number) {
+  const { root, poses, from, sits, size, late, crouch, hop, hand, patch, trail } = hare;
+  const off = Math.max(0, bolted - late), down = smooth(off / crouch), way = ran(Math.max(0, off - crouch), trail ? DASH : LOPE);
+  root.visible = way < (trail?.getLength() ?? RUN);
   if (!root.visible) { moveShadow(patch, from.x, from.z, 0); return; }
 
   const weight: Record<string, number> = {}, his = hop > 0;
@@ -232,13 +292,13 @@ function moveHare({ root, poses, from, sits, size, late, crouch, hop, hand, patc
   }
   for (const [name, i] of Object.entries(pose)) poses[i] = weight[name] ?? 0;
 
-  const dx = Math.sin(heading), dz = Math.cos(heading), x = from.x + dx * way, z = from.z + dz * way;
-  root.position.set(x, surfaceY(x, z) + hop * Math.sin(Math.PI * down), z);
+  const { x, z, facing } = onItsWay(hare, way), dx = Math.sin(facing), dz = Math.cos(facing);
+  root.position.set(x, footing(x, z) + hop * Math.sin(Math.PI * down), z);
   // along the slope it runs on, or the feet sink at the track's edge
-  const slope = Math.atan2(surfaceY(x + dx * .2, z + dz * .2) - surfaceY(x - dx * .2, z - dz * .2), .4);
-  root.rotation.set(-slope * Math.min(1, way / PUSHED) + boxing * (his ? -LEANS : LEANS), sits + (heading - sits) * down, 0, 'YXZ');
+  const slope = Math.atan2(footing(x + dx * .2, z + dz * .2) - footing(x - dx * .2, z - dz * .2), .4);
+  root.rotation.set(-slope * Math.min(1, way / PUSHED) + boxing * (his ? -LEANS : LEANS), sits + (facing - sits) * down, 0, 'YXZ');
   // quick shallow breaths while it sits
   const breath = way > 0 ? 0 : .012 * Math.sin(t * 7.5);
   root.scale.set(hand * size * (1 + breath), size * (1 + breath * .4), size);
-  moveShadow(patch, x, z, .34);
+  moveShadow(patch, x, z, onBridge(x, z) ? 0 : .34);   // the patches lie on the ground, and that is under the deck
 }

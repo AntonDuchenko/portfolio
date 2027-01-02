@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test';
 
 /** Replaces performance.now and requestAnimationFrame: time only moves by `step(n)`, 50 ms
- *  per frame (the app's dt clamp). Playwright's own clock can run performance.now
+ *  per frame unless told otherwise (the app's dt clamp). Playwright's own clock can run performance.now
  *  backwards, which breaks the camera. Math.random is seeded for repeatable scenes. */
 export async function virtualClock(page: Page) {
   await page.addInitScript(() => {
@@ -15,8 +15,8 @@ export async function virtualClock(page: Page) {
     let now = 0; const queue: FrameRequestCallback[] = [];
     performance.now = () => now;
     window.requestAnimationFrame = cb => { queue.push(cb); return queue.length; };
-    (window as unknown as { __step: (n: number) => void }).__step = n => {
-      for (let i = 0; i < n; i++) { now += 50; for (const cb of queue.splice(0)) cb(now); }
+    (window as unknown as { __step: (n: number, ms?: number) => void }).__step = (n, ms = 50) => {
+      for (let i = 0; i < n; i++) { now += ms; for (const cb of queue.splice(0)) cb(now); }
     };
   });
 }

@@ -1,4 +1,4 @@
-import type { Vector3 } from 'three';
+import type { Group, Object3D, Vector3 } from 'three';
 import { GATE_Z } from '../config';
 import { look } from '../theme/themes';
 import { hash } from './evergreen';
@@ -70,8 +70,11 @@ function updateMoths(t: number, inside: number) {
   }
 }
 
-/** After the facade (its lanterns), before the sprites are batched. */
-export function buildWildlife(startZ: number, bushes: readonly Item[], boulders: readonly Item[]) { buildHare(startZ, boulders); buildEyes(startZ, bushes); buildMoths(); }
+/** After the facade (its lanterns), before the sprites are batched. Returns what of it is in the hall. */
+export function buildWildlife(startZ: number, bushes: readonly Item[], boulders: readonly Item[], inside: Group): Object3D[] {
+  buildEyes(startZ, bushes); buildMoths();
+  return buildHare(startZ, boulders, inside);
+}
 
 export function updateWildlife(t: number, dt: number, camZ: number, inside: number) {
   updateHare(t, dt, camZ); updateEyes(t, camZ); updateMoths(t, inside);

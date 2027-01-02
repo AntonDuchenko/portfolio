@@ -100,8 +100,13 @@ function boardTexture() {
     x.fillStyle = '#0b0703'; x.fillText(text, px + pw / 2 + 3, ty + 4);                   // cut shadow
     x.fillStyle = gold; x.fillText(text, px + pw / 2, ty);
   };
+  x.save();
+  if (look.upsideDown) { x.translate(BOARD.sign[2], BOARD.sign[3]); x.rotate(Math.PI); }   // about its own middle: it starts at 0, 0
   panel(BOARD.sign, 'TAVERN', 190, 10);
-  panel(BOARD.over, 'ALE · STEW · BEDS', 120, 8);
+  x.restore();
+  // a name real English pubs have had since the 1820s at the latest
+  if (look.upsideDown) panel(BOARD.over, 'THE WORLD TURNED UPSIDE DOWN', 84, 4);
+  else panel(BOARD.over, 'ALE · STEW · BEDS', 120, 8);
   const t = new CanvasTexture(c); t.colorSpace = 'srgb'; t.anisotropy = 4; return t;
 }
 let boardFace: MeshStandardMaterial | null = null;

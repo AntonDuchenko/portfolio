@@ -70,6 +70,10 @@ export interface Look {
    *  bridge, petals, snowdrops and a heart of fir (scene/sweethearts.ts), ribbons on the lantern
    *  posts, a second owl and a second hare, the two behind a window and at a table in the hall */
   sweethearts?: boolean;
+  /** the world turned upside down (1 April): the moon a cheese (scene/sky.ts), what falls rises, the
+   *  hare's notice by the track (scene/notice.ts) and its run ahead to the tavern, the owl head down, the
+   *  sign, a table on the ceiling, the hare at the bar, and its own WANTED over the real one (portal/falseSheet.ts) */
+  upsideDown?: boolean;
   /** chimney smoke, × today's opacity */
   smoke?: number;
   /** the outside mist, linear (default: config FOG_OUT) */
@@ -91,6 +95,8 @@ export interface Sound {
   birds?: Ambience;
   /** footsteps from public/audio/<steps>/step0–5.mp3 instead of the gravel ones */
   steps?: string;
+  /** whoever hoots says cuckoo instead (audio/cuckoo.ts) */
+  cuckoo?: boolean;
   /** the tavern's music from public/audio/<music>.mp3 instead of the usual tune */
   music?: string;
 }
@@ -211,8 +217,11 @@ export const HOLIDAY_DATA: Record<Holiday, ThemeData> = {
   midsummer: {}, halloween: {}
 };
 
-/** the data in force for this visit: the season's, then the holiday's */
-export const active: ThemeData[] = [SEASON_DATA[theme.season], ...(theme.holiday ? [HOLIDAY_DATA[theme.holiday]] : [])];
+/** 1 April, laid over whatever is on that day. The music: Sumer is icumen in, the song that says "sing cuccu" */
+export const FOOLS_DATA: ThemeData = { look: { upsideDown: true }, sound: { cuckoo: true, music: 'sumer' } };
+
+/** the data in force for this visit: the season's, then the holiday's, then the joke's */
+export const active: ThemeData[] = [SEASON_DATA[theme.season], ...(theme.holiday ? [HOLIDAY_DATA[theme.holiday]] : []), ...(theme.fools ? [FOOLS_DATA] : [])];
 /** the look in force: the holiday's fields over the season's */
 export const look: Look = Object.assign({}, ...active.map(d => d.look ?? {})) as Look;
 export const sound: Sound = Object.assign({}, ...active.map(d => d.sound ?? {})) as Sound;

@@ -31,6 +31,8 @@ interface Seat {
   notices: number;
   /** m his seat, or what he stands on, is above the floor; default: SEAT_LIFT */
   lift?: number;
+  /** sits on the ceiling (hall.ts): x is turned over with it */
+  up?: boolean;
 }
 const SIZE = .54;                                    // the pack's people are 3.2 tall
 const SEAT_LIFT = .12;                               // m: their shoulders clear the table top
@@ -45,7 +47,8 @@ const SEATS: readonly Seat[] = [
 // the door's leaf 2.75 s in. A phone held upright shows of that table only her: there they sit at the
 // one behind it, and the wizard, whose hat stood on her head, takes his usual place in front.
 const UPRIGHT = camera.aspect < 1;
-export const COUPLE_D = UPRIGHT ? 9.35 : 4.95;
+// On 1 April that one is on the ceiling (hall.ts).
+export const COUPLE_D = UPRIGHT && !look.upsideDown ? 9.35 : 4.95;
 type Changes = Partial<Record<string, Partial<Seat>>>;
 const TOGETHER: Changes = UPRIGHT ? { wizard: { x: 2, d: 4.98, turn: -.25, lift: SEAT_LIFT } } : {};
 /** St Valentine's: theirs are the shadows in the window beside the door (windows.ts), and they have
@@ -61,6 +64,11 @@ const TAPPING: Changes = {
   ...TOGETHER,
   redhead: { x: 1.52, d: COUPLE_D, turn: .85, gaze: 0, act: 'tap', notices: 4.1 },
   hunter: { x: 2.3, d: COUPLE_D, turn: -.6, gaze: -.4, act: 'tap', notices: 3.9 }
+};
+/** 1 April: she sits at the table on the ceiling and waves, the hare keeps the bar (hare.ts) and the keeper is a guest */
+const TOPSY_TURVY: Changes = {
+  redhead: { x: -2.02, turn: .2, up: true },
+  keeper: { x: -2, d: 4.75, turn: .3, act: 'toast', notices: 1.3, lift: undefined }   // on a stool like the rest
 };
 /** where the two eggs meet: over the table's end, below their faces, in the room's space */
 const MEET = new Vector3(1.85, FLOOR_Y + .99, D(COUPLE_D));
@@ -150,15 +158,15 @@ function tapArm(seat: Seat, root: Object3D, arm: readonly [Bone, Bone, Bone]): [
 }
 
 /** Seats everybody in the room. Returns what must stay out of its static batch. */
-export function buildPatrons(inside: Group): Object3D[] {
+export function buildPatrons(inside: Group, ceiling: Group): Object3D[] {
   if (!models) return [];
   const material = new MeshStandardMaterial({ vertexColors: true, roughness: .95 });
-  const changes = look.sweethearts ? PAIR : look.eggs && has('easter') ? TAPPING : {}, seats = SEATS.map(s => ({ ...s, ...changes[s.who] }));
+  const changes = look.upsideDown ? TOPSY_TURVY : look.sweethearts ? PAIR : look.eggs && has('easter') ? TAPPING : {}, seats = SEATS.map(s => ({ ...s, ...changes[s.who] }));
   for (const seat of seats) {
-    const p = seatPerson(seat, material);
-    inside.add(p.root); people.push(p);
-    addShadow({ x: seat.x, z: D(seat.d), rx: .42, k: .5, y: FLOOR_Y });
-    if (seat.lift === undefined) prop('Stool', seat.x, FLOOR_Y, D(seat.d), seat.d, inside).scale.y = .5;     // under them: the pack's legs are short
+    const p = seatPerson(seat, material), room = seat.up ? ceiling : inside;
+    room.add(p.root); people.push(p);
+    if (!seat.up) addShadow({ x: seat.x, z: D(seat.d), rx: .42, k: .5, y: FLOOR_Y });
+    if (seat.lift === undefined) prop('Stool', seat.x, FLOOR_Y, D(seat.d), seat.d, room).scale.y = .5;     // under them: the pack's legs are short
     if (seat.act === 'toast') holdMug(p);
   }
   return people.map(p => p.root);

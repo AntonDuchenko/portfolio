@@ -3,6 +3,8 @@
 //
 //   node scripts/portrait/engrave.mjs <photo> [--preview <png>]
 //   node scripts/portrait/engrave.mjs --far          only the far copy, from the engraving
+//   node scripts/portrait/engrave.mjs assets-src/portrait/hare.jpg --hare
+//                                                    1 April's: the far copy is all the page needs of it
 //
 // The photo is never committed or published — only the engraving (the owner's choice: the
 // portrait on the site is a drawing made from his photo, not the photo).
@@ -16,11 +18,13 @@
 import sharp from 'sharp';
 import { writeFileSync } from 'node:fs';
 
+const [photo, ...rest] = process.argv.slice(2), hare = photo !== '--far' && rest[0] === '--hare';   // `--far` is made from the engraving: Anton's
+
 const OUT = 'public/portrait.webp';
 // the poster seen from afar: the same drawing with its lines melted into tone. The browser
 // shrinks the lines to under 3 px apart without a proper filter, and stripes ran over the face
 // (portal.ts swaps the two by size)
-const FAR = 'public/portrait-far.webp', FAR_W = 280;
+const FAR = hare ? 'public/portrait-hare.webp' : 'public/portrait-far.webp', FAR_W = 280;
 const W = 1120, H = 1254;                      // 1 : 1.12, the poster's face box and the hero frame
 const INK = '#2e2010';
 const LINES = 150;                             // horizontal lines over the height: ~9 px apart at full size
@@ -29,7 +33,6 @@ const LINES = 150;                             // horizontal lines over the heig
 // (sharp blurs after it resizes)
 const writeFar = engraving => sharp(engraving).resize(FAR_W).blur(.9).webp({ quality: 80, alphaQuality: 90, effort: 6 }).toFile(FAR);
 
-const [photo, ...rest] = process.argv.slice(2);
 if (photo === '--far') { await writeFar(OUT); process.exit(); }
 if (!photo) throw new Error('usage: node scripts/portrait/engrave.mjs <photo> [--preview <png>]');
 const previewAt = rest[0] === '--preview' ? rest[1] : null;
@@ -74,8 +77,8 @@ const widths = headRows.map(([a, b]) => b - a).sort((a, b) => a - b);
 const headW = widths[widths.length >> 1];
 // the face's axis from the lower head rows (temples, ears): the hair above can lean aside
 const lowerHead = headRows.slice(headRows.length >> 1);
-const cx = lowerHead.reduce((s, [a, b]) => s + (a + b) / 2, 0) / lowerHead.length;
-const cw = headW * 2.4, chh = cw * H / W;                      // crop size in photo pixels
+const cx = hare ? 950 : lowerHead.reduce((s, [a, b]) => s + (a + b) / 2, 0) / lowerHead.length;   // the hare's ears pass for the head
+const cw = hare ? 1120 : headW * 2.4, chh = cw * H / W;                      // crop size in photo pixels
 const crop = { x: cx - cw / 2, y: top - chh * .07, k: cw / W };  // k: photo px per output px
 
 /* ── tone ──────────────────────────────────────────────────────────── */
@@ -158,9 +161,9 @@ family(-.7, gap * 1.3, .74, gap * .6);                          // and once more
 
 const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}"><path fill="${INK}" d="${paths.join('')}"/></svg>`;
 const png = await sharp(Buffer.from(svg)).png().toBuffer();
-await sharp(png).webp({ quality: 80, alphaQuality: 85, effort: 6 }).toFile(OUT);
+if (!hare) await sharp(png).webp({ quality: 80, alphaQuality: 85, effort: 6 }).toFile(OUT);
 await writeFar(png);
-console.log(`${OUT}: crop ${crop.x.toFixed(0)},${crop.y.toFixed(0)} ${cw.toFixed(0)}×${chh.toFixed(0)} px of the photo, ${paths.length} strokes`);
+console.log(`${hare ? FAR : OUT}: crop ${crop.x.toFixed(0)},${crop.y.toFixed(0)} ${cw.toFixed(0)}×${chh.toFixed(0)} px of the photo, ${paths.length} strokes`);
 
 // a look at it on the poster's parchment (dev only)
 if (previewAt) {

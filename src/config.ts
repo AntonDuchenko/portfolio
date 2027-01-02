@@ -26,6 +26,7 @@ export const SHEET_Y = 1.81, SHEET_H = 1.95, POSTER_Z = POST_Z + POST_W / 2 + .0
 
 // timeline
 export const SPEED = 2.3, STOP_AT = GATE_Z + 6, T_HOLD = 1.3, T_OPEN = 3.6, MAX_ANGLE = 1.75;
+export const T_FLY = T_OPEN * .55;                  // into the opening: the camera leaves the threshold
 
 // FOG_OUT: moonlit mist, lighter than the trees, so the forest fades in layers and the far
 // end of the path glows (was 0x0d1626: everything faded to black). Linear values.

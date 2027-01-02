@@ -15,9 +15,10 @@ import { pathX, surfaceY } from './terrain';
    around the walk, swaying and tumbling, in the season's leaf colours, petals smaller and slower — or snowflakes, soft
    round cards turned to the camera, falling straighter and a little faster. They live in a band that moves
    with the camera (26 m ahead to 2 m behind), so a few dozen fill the whole walk. One draw
-   call; the motion is a function of time and each leaf's own constants, like the fireflies'. */
+   call; the motion is a function of time and each leaf's own constants, like the fireflies'. On 1 April they
+   rise, and that has to be seen: more of them, larger and lighter, over the track, not in the trees. */
 
-const BAND = 28, HIGH = 7;
+const BAND = 28, HIGH = 7, DOWN = look.upsideDown ? -1 : 1, RISING = { times: 2.5, wide: .05, light: .5, aside: 5, faster: 1.5 } as const;
 
 function flakeTexture() {
   const c = document.createElement('canvas'); c.width = c.height = 32;
@@ -54,21 +55,21 @@ let mesh: InstancedMesh | null = null, snow = false;
 const leaves: Leaf[] = [], o = new Object3D();
 
 export function buildLeaves() {
-  const n = Math.round((look.falling ?? 0) * Q.forest);
+  const rising = look.upsideDown ? RISING : null, n = Math.round((look.falling ?? 0) * Q.forest * (rising?.times ?? 1));
   snow = look.fall === 'snow';
   if (!n || (!snow && !look.leaves)) return;
   const petals = look.fall === 'petals';
   const mat = snow
     ? new MeshBasicMaterial({ map: flakeTexture(), transparent: true, depthWrite: false, color: new Color().setRGB(.55, .6, .7) })
     : new MeshStandardMaterial({ map: petals ? petalTexture() : leafTexture(), alphaTest: .5, side: DoubleSide, roughness: 1 });
-  const wide = snow ? .06 : petals ? .028 : .11;
+  const wide = snow ? .06 : petals ? rising?.wide ?? .028 : .11, aside = rising?.aside ?? 9;
   mesh = new InstancedMesh(new PlaneGeometry(wide, wide), mat, n);
   mesh.instanceMatrix.setUsage(DynamicDrawUsage);
   mesh.frustumCulled = false; castsNone(mesh);
-  const cols = (look.leaves ?? []).map(c => new Color(c).multiplyScalar(petals ? .3 : .5));   // night: half the day colour; white outshone the moon
+  const cols = (look.leaves ?? []).map(c => new Color(c).multiplyScalar(petals ? rising?.light ?? .3 : .5));   // night: half the day colour; white outshone the moon
   for (let i = 0; i < n; i++) {
     leaves.push({
-      x: rand(-9, 9), z: rand(0, BAND), y: rand(0, HIGH), fall: snow ? rand(.55, .95) : rand(.35, .7) * (petals ? .7 : 1),
+      x: rand(-aside, aside), z: rand(0, BAND), y: rand(0, HIGH), fall: snow ? rand(.55, .95) : rand(.35, .7) * (petals ? .7 : 1) * (rising?.faster ?? 1),
       sway: rand(.4, 1), spin: rand(1, 3), ph: rand(0, 6.28), size: snow ? rand(.6, 1.4) : 1
     });
     if (!snow) mesh.setColorAt(i, cols[i % cols.length]);
@@ -90,7 +91,7 @@ export function updateLeaves(t: number, camZ: number, inside: number) {
   const eye = camera.position;
   leaves.forEach((l, i) => {
     const z = camZ + 2 - ((camZ + 2 - l.z) % BAND + BAND) % BAND;     // wraps ahead of the camera
-    const drop = (l.y - t * l.fall) % HIGH, h = drop < 0 ? drop + HIGH : drop;
+    const drop = (l.y - t * l.fall * DOWN) % HIGH, h = drop < 0 ? drop + HIGH : drop;
     const x = pathX(z) + l.x + Math.sin(t * l.sway + l.ph) * (snow ? .25 : .5);
     const ground = z > GATE_Z ? surfaceY(x, z) : 0;
     o.position.set(x, ground + .05 + h, z);

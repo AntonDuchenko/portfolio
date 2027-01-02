@@ -12,6 +12,8 @@ import { fog, scene } from './stage';
    - moon: a crisp disc with soft maria and a cool halo, in a fixed direction ahead-right of
      the walk (it moves with the camera, as a moon does);
    - now and then a shooting star;
+   - on 1 April the moon is a wheel of cheese with a slice cut ("the moon is made of a greene
+     cheese", Heywood 1546: what only a fool can be made to believe);
    - the theme's glow low in the sky behind the tavern (St Valentine's: the first light).
    One draw call. */
 
@@ -25,6 +27,26 @@ void main() {
   vec4 p = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
   gl_Position = p.xyww;                             // depth 1: behind everything
 }`;
+
+const MOON = /* glsl */`
+    float maria = smoothstep(.45, .75, noise(q * .09 + 3.) * .7 + noise(q * .22) * .3);
+    col = mix(col, uMoon * (1. - .28 * maria), disc * uNight);`;
+
+/** x, y and radius of its holes, in the wheel's radii */
+const HOLES: readonly (readonly [number, number, number])[] = [
+  [-.42, .34, .17], [.16, .55, .1], [-.1, -.12, .2], [-.55, -.32, .12], [.12, -.62, .14], [.02, .2, .07], [-.3, -.66, .08]
+];
+const CHEESE = /* glsl */`
+    // one slice is cut and drawn out a little, upwards: with a slice only missing, it was Pac-Man
+    vec2 w = q / 26., out1 = vec2(-.42, .907); vec3 hole;
+    float cut = smoothstep(-.02, .02, dot(w, out1) - .93 * length(w)), pit = 0., lit = 0.;
+    if (cut > .5) w -= out1 * .17;
+    float cheesy = (cut > .5 ? smoothstep(-.02, .02, dot(w, out1) - .93 * length(w)) : 1. - cut) * (1. - smoothstep(.985, 1.015, length(w)));
+    ${HOLES.map(h => `hole = vec3(${h.map(v => v.toFixed(2)).join(', ')});
+    pit = max(pit, 1. - smoothstep(.85, 1., length(w - hole.xy) / hole.z));
+    lit = max(lit, smoothstep(.55, 1., length(w - hole.xy - vec2(-.02, .03)) / hole.z) * (1. - smoothstep(.85, 1., length(w - hole.xy) / hole.z)));`).join('\n    ')}
+    vec3 cheese = vec3(2., 1.42, .5) * (1. - .68 * pit + .3 * lit) * (1. - .45 * smoothstep(.88, .93, length(w)));
+    col = mix(col, cheese, disc * uNight * cheesy);`;
 
 const fragmentShader = /* glsl */`
 uniform vec3 uHorizon, uZenith, uMoonDir, uMoon, uGlow;
@@ -70,9 +92,7 @@ void main() {
   float disc = smoothstep(.99952, .99962, c);
   if (disc > 0.) {
     vec3 t1 = normalize(cross(uMoonDir, vec3(0, 1, 0))), t2 = cross(t1, uMoonDir);
-    vec2 q = vec2(dot(d, t1), dot(d, t2)) * 1100.;        // ±31 across the disc
-    float maria = smoothstep(.45, .75, noise(q * .09 + 3.) * .7 + noise(q * .22) * .3);
-    col = mix(col, uMoon * (1. - .28 * maria), disc * uNight);
+    vec2 q = vec2(dot(d, t1), dot(d, t2)) * 1100.;        // ±31 across the disc${look.upsideDown ? CHEESE : MOON}
   }
   gl_FragColor = vec4(col, 1.);
   #include <tonemapping_fragment>

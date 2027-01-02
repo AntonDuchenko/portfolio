@@ -31,14 +31,14 @@ Repository:
   `kitbox` (boxes wearing kit materials), `sky` (dome: gradient, stars, moon), `terrain`
   (ground + the path painted in its shader, `pathX` meander, the windows' and the open door's light painted on it), `forest` (walk trees + the
   static grove around the tavern; broadleaf trees where a theme colours them; one model per plant at every distance: a swap was seen), `ground` (path
-  dressing), `foliage` (leaf-card materials lit from above; `leafy`: light through the leaves), `leaves` (a theme's falling leaves, petals or snow), `snow` (snow on up-facing surfaces, in patches where a theme's `thaw` melts it; `outdoors` for the materials the facade shares with the hall), `evergreen` (fir sprigs, bows, parcels: two materials), `xmas` (garland, wreath, yard tree; the hall's dressing, hidden until the door opens), `flowers` (in families by the track: spring's daffodils, the snowdrops' places), `easter` (the hare's nest, the eggs along the walk, the hung tree, the basket, the table), `sweethearts` (St Valentine's: the rose, petals, the heart on the gable, snowdrops) and `footprints` (the couple's steps, painted by the terrain shader), `harvest` (autumn's crates, set on their supports by rays), `waylights` (winter's and spring's lantern posts along the walk, in the facade's batch), `grade` (the building kits' night colours, fading out inside), `windows` (the curtained window shader), `shadows` (every contact shadow, one mesh of patches laid over the ground), `shadowMaps` (the moon's and the lamps' cast shadows, baked once behind the gate: nothing that casts one may move; `castsNone` for what lies on the ground), `rocks` (the stones' material), `turf` (short grass along the track, near patches only), `wind` (plants sway on the audible gusts, each bough by itself; wood shares its leaves' `Sway`), `hearth` (the fire, hidden until the door opens), `frost` (winter's icicles and snow banks), `brookShape` (the brook's course: pure functions the terrain, the dressing and the water share) and `brook` (its water, humpback footbridge — the walk climbs it — and banks; ice with open windows and steam in winter, leaves in autumn), `undergrowth` (bushes,
+  dressing), `foliage` (leaf-card materials lit from above; `leafy`: light through the leaves), `leaves` (a theme's falling leaves, petals or snow), `snow` (snow on up-facing surfaces, in patches where a theme's `thaw` melts it; `outdoors` for the materials the facade shares with the hall), `evergreen` (fir sprigs, bows, parcels: two materials), `xmas` (garland, wreath, yard tree; the hall's dressing, hidden until the door opens), `flowers` (in families by the track: spring's daffodils, the snowdrops' places), `easter` (the hare's nest, the eggs along the walk, the hung tree, the basket, the table), `notice` (1 April: the hare's WANTED for the hunter, by the track), `sweethearts` (St Valentine's: the rose, petals, the heart on the gable, snowdrops) and `footprints` (the couple's steps, painted by the terrain shader), `harvest` (autumn's crates, set on their supports by rays), `waylights` (winter's and spring's lantern posts along the walk, in the facade's batch), `grade` (the building kits' night colours, fading out inside), `windows` (the curtained window shader), `shadows` (every contact shadow, one mesh of patches laid over the ground), `shadowMaps` (the moon's and the lamps' cast shadows, baked once behind the gate: nothing that casts one may move; `castsNone` for what lies on the ground), `rocks` (the stones' material), `turf` (short grass along the track, near patches only), `wind` (plants sway on the audible gusts, each bough by itself; wood shares its leaves' `Sway`), `hearth` (the fire, hidden until the door opens), `frost` (winter's icicles and snow banks), `brookShape` (the brook's course: pure functions the terrain, the dressing and the water share) and `brook` (its water, humpback footbridge — the walk climbs it — and banks; ice with open windows and steam in winter, leaves in autumn), `undergrowth` (bushes,
   ferns, tall grass, mushrooms; bushes and ferns leaf by leaf, on low as cards, `standing` in `forest`), `fireflies`, `tavern` (facade with the jettied upper
   storey, the side wing on the right — `JETTY`/`WING` in `config.ts` — yard), `hall` (the
   room behind the door: timber bays, lanterns over the front tables, hearth, bar; `revealHall`), `patrons`
-  (the keeper and four guests who notice the visitor; at Easter two tap eggs; |x| > .52: the poster is DOM, always on top),
-  `animals` (the hare's and the owl's models, the light on fur and feathers), `owl` (on the bridge's rail; the first hoot is hers; on St Valentine's with her mate, who calls first),
+  (the keeper and four guests who notice the visitor; at Easter two tap eggs; on 1 April one sits on the ceiling (`hall`'s `ceiling`, a group turned over) and the hare keeps the bar; |x| > .52: the poster is DOM, always on top),
+  `animals` (the hare's and the owl's models, the light on fur and feathers), `owl` (on the bridge's rail; the first hoot is hers; on St Valentine's with her mate, who calls first; on 1 April in the clock), `clock` (1 April: a cuckoo clock by the bridge, its doors, the pendulum and the hand that runs backwards),
   `hare` (its fur is grown in the shader: 22 thin shells over the skin, 10 on low; what is finer than a pixel is averaged, or the coat
-  crawls with dots from afar; a pair on St Valentine's — male and female differ as in nature, `docs/themes.md`), `wildlife` (eyes in the bushes, moths), `post`. The animals follow from the time and the camera, so a replay
+  crawls with dots from afar; a pair on St Valentine's — male and female differ as in nature, `docs/themes.md`; on 1 April it runs ahead to the tavern), `wildlife` (eyes in the bushes, moths), `post`. The animals follow from the time and the camera, so a replay
   needs no reset; whatever leaves its place is `castsNone` (a baked shadow would stay).
   Anything placed near the tavern (trees, undergrowth, terrain yard) checks `WING` too. Trees and
   bushes also keep off the holiday's yard tree and the view of it (`offYard`, `byTree`).
@@ -48,10 +48,12 @@ Repository:
 - `camera/` — `timeline` (walk → hold → open → fly → done), `easing`. The timeline only
   moves the camera and advances phases; what a phase does to the page, sound and door is
   wired in `app.ts` (`TimelineHooks`). Keep DOM and audio out of it.
-- `portal/` — DOM projection of the poster, door mask, resume crossfade.
+- `portal/` — DOM projection of the poster, door mask, resume crossfade; `falseSheet` (1 April: the hare's WANTED over the
+  real one, a sheet of paper in a small WebGL canvas of its own above the poster, as the poster is DOM; drawn to the poster's own
+  measures and styles) and `curl` (pure: how the wind lifts its corner, four times, and tears it off).
 - `audio/` — `engine` (context, master/mute, bed bus + ducking, one-shots, voice),
   `scene` (typed sound names, loading, beds, positional sources, script events, walk
-  narration), `narration` (the site innkeeper).
+  narration), `narration` (the site innkeeper), `cuckoo` (1 April: the owls' call, made by code).
 - `ui/` — DOM refs, voice lines, tune panel (dev only, or `?debug` in a build), `fps` (dev only,
   bottom left: frames per second and each second's longest frame), `sound` (the sound control, see below).
 - Full screen (`ui/fullscreen.ts`) is for the scene only: entered by the "Take the trail" and
@@ -94,6 +96,8 @@ Repository:
 - `scripts/assets/spring.py` — spring's cherries and daffodils and all of Easter's models (eggs, nest, basket, loaf, the hung
   tree), the same way, ≈8 s; `spring.mjs` packs `public/models/{spring,easter}.glb`, which load for their theme only
   (`loadThemeKits` in `assets.ts`: late or missing, the scene opens without them).
+- `scripts/assets/clock.py` — 1 April's cuckoo clock, after Black Forest ones of the 1860s–80s, the same way, ≈5 s; `clock.mjs`
+  packs `public/models/clock.glb`, for that day only.
 - `scripts/assets/patrons.mjs` — the hall's people from the Character pack: posed (no clips left), clothes
   repainted, one vertex-coloured primitive each → `public/models/patrons.glb`. Runs after the build in `npm run assets`.
 - `scripts/assets/{hare,owl}.py` — the animals, sculpted in Blender from code (headless, the command is in the
@@ -107,7 +111,7 @@ Repository:
   `node scripts/portrait/engrave.mjs <photo> [--preview <png>]`. The photo is never committed
   or published (his choice: a drawing made from it, not the photo). `og.jpg` has no generator:
   the same engraving was composited into its poster's frame by hand. `--far` makes
-  `portrait-far.webp` from the engraving, its lines melted into tone: far away Chrome's downscale turned
+  `portrait-far.webp` from the engraving (`--hare`: 1 April's, from `assets-src/portrait/hare.jpg`), its lines melted into tone: far away Chrome's downscale turned
   the hatching into stripes, so `portal.ts` (`drawPortrait`) fades from this copy to the lines as the face grows.
 - `scripts/voice/` — `generate.mjs` synthesised the placeholder voices (Kokoro, offline);
   `elevenlabs.mjs` voices the innkeeper through the ElevenLabs API. Own `package.json`, so
@@ -119,7 +123,7 @@ Repository:
   to `preview/<branch>/` (noindex, analytics off) and never touch the live page. A
   failing test stops the deploy (report uploaded as an artifact).
 - `tests/` — Playwright smoke test (`npm test`, after `npm run build`; runs `vite preview`):
-  gate, scene → page with the virtual clock (`helpers.ts`), no-WebGL fallback, linked files.
+  gate, scene → page with the virtual clock (`helpers.ts`), 1 April's sheet (and how it bends, `curl.spec.ts`), a device too slow for the scene, no-WebGL fallback, linked files.
 - `main.ts` is a tiny bootstrap: checks WebGL2, then lazy-loads `app.ts` (the scene and
   three.js). Without WebGL2 the site is shown directly (`ui/fallback.ts`), and also with a
   software renderer (`webglSupport()` in `quality.ts`: `failIfMajorPerformanceCaveat` +
@@ -136,7 +140,7 @@ Repository:
   night retune (sky, undergrowth, fireflies, grove, yard): walk 58 calls, 722k tris high /
   427k low (was 49, 539k / 333k); with the exterior rework (jetty, side wing, boards),
   whole (unsimplified) bushes with contact shadows, path rocks and 30 dead trees
-  (was 80): 61 calls, 706k / 420k; autumn theme 66 calls, 842k / 496k; winter 55, 684k / 407k; Christmas 63, 691k / 413k; after the theme polish (`docs/themes.md`) autumn 67, winter 56–57, Christmas 62 / 720k / 423k; after the scene pass summer 64 (the swinging sign +3), autumn 70, winter 61, Christmas 67; with the brook (+3: water, reeds, stones) summer 67, autumn 73, winter 64; after the shadows, rounded models and turf summer 62 calls / 1.04M tris high / 599k low, autumn 68 / 1.16M, Christmas 62 / 976k (the hall stays hidden until the door opens); with the animals and the hall's guests (+5–6 calls walking, five in the hall; the contact shadows' patches +30k tris) summer 68 / 1.08M / 626k low, autumn 74 / 1.21M, winter 63 / 1.0M, Christmas 69 / 1.02M; with the sculpted hare and owl the first 25 m (the hare's fur, until it runs off) summer 71 / 1.28M / 719k low, winter 65 / 1.17M, then as before +10k; GPU time unchanged; with our own forest, one model per plant (`docs/themes.md`) summer 72 / 3.8M / 810k low, autumn 78 / 4.0M, Christmas 73 / 3.3M, GPU 1.5–3.3 ms (low 0.6–0.9); St Valentine's 80 / 3.7M / 937k low while its two hares are in sight; spring 81 / 4.1M, Easter 85 / 4.1M / 898k low — check FPS on a phone.
+  (was 80): 61 calls, 706k / 420k; autumn theme 66 calls, 842k / 496k; winter 55, 684k / 407k; Christmas 63, 691k / 413k; after the theme polish (`docs/themes.md`) autumn 67, winter 56–57, Christmas 62 / 720k / 423k; after the scene pass summer 64 (the swinging sign +3), autumn 70, winter 61, Christmas 67; with the brook (+3: water, reeds, stones) summer 67, autumn 73, winter 64; after the shadows, rounded models and turf summer 62 calls / 1.04M tris high / 599k low, autumn 68 / 1.16M, Christmas 62 / 976k (the hall stays hidden until the door opens); with the animals and the hall's guests (+5–6 calls walking, five in the hall; the contact shadows' patches +30k tris) summer 68 / 1.08M / 626k low, autumn 74 / 1.21M, winter 63 / 1.0M, Christmas 69 / 1.02M; with the sculpted hare and owl the first 25 m (the hare's fur, until it runs off) summer 71 / 1.28M / 719k low, winter 65 / 1.17M, then as before +10k; GPU time unchanged; with our own forest, one model per plant (`docs/themes.md`) summer 72 / 3.8M / 810k low, autumn 78 / 4.0M, Christmas 73 / 3.3M, GPU 1.5–3.3 ms (low 0.6–0.9); St Valentine's 80 / 3.7M / 937k low while its two hares are in sight; spring 81 / 4.1M, Easter 85 / 4.1M / 898k low; 1 April 85 / 4.2M / 877k low — check FPS on a phone.
 - FPS guard (`app.ts`): below 28 fps in 2 s windows lowers the pixel ratio (−25 %/step,
   floor 0.5); below 12 fps at the floor lands on the site. `?noguard` for tests.
 - Dev only: `window.__tavern` exposes scene/camera/renderer/state for numeric checks.

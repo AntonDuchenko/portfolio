@@ -1,6 +1,8 @@
 import { Box3, Group, Mesh, MeshBasicMaterial, PlaneGeometry } from 'three';
+import { camera } from '../camera/camera';
 import { D, FLOOR_Y, GATE_Z, JETTY, MOD, STOREY, TAV_END, TAV_H, TAV_HW, TAV_LEN, WALL_IN, WING } from '../config';
 import { rand } from '../random';
+import { look } from '../theme/themes';
 import { kitBox } from './kitbox';
 import { fires, RescaledPointLight } from './lights';
 import { buildHearthFire } from './hearth';
@@ -45,14 +47,15 @@ export function revealHall(inside: Group, doorAngle: number) {
  *  The floor's top is at FLOOR_Y, flush with the sill. */
 export function buildHall() {
   const tav = new Group(), inside = new Group(); scene.add(tav, inside);
+  const ceiling = upsideDown(inside);
   shell(tav);
   timberFrame(inside);
   hearth(inside);
   bar(inside);
-  tables(inside);
+  tables(inside, ceiling);
   chandeliers(inside);
   scene.add(doorGlow);
-  return { tav, inside, beamBottom: BEAM_BOTTOM };
+  return { tav, inside, ceiling, beamBottom: BEAM_BOTTOM };
 }
 
 function shell(tav: Group) {
@@ -154,6 +157,11 @@ function bar(tav: Group) {
   for (const s of [-1, 1]) prop('Barrel_Holder', s * 2.1, FLOOR_Y, D(13.2), 0, tav);
   for (const x of [-1.5, -.5, .5, 1.5]) prop('Stool', x, FLOOR_Y, D(BAR_D - .7), rand(0, 6.28), tav);
 
+  if (look.upsideDown) {                             // a candle beside the one who keeps it that night (hare.ts)
+    const x = -1.66, top = FLOOR_Y + 1.06, z = D(BAR_D);
+    prop('CandleStick', x, top, z, 0, tav); prop('Candle_1', x, top + .1, z, 0, tav); candleFlame(tav, x, top + .27, z);
+  }
+
   // barrels and a crate by the door, clear of the opening leaves (free edge |x| ≤ 1.06)
   // and of the first post (the crate's corner reaches x 2.63)
   for (const s of [-1, 1]) prop('Barrel', s * 2.3, FLOOR_Y, D(1), rand(0, 6.28), tav);
@@ -172,16 +180,22 @@ function bar(tav: Group) {
    Lanterns hang over the front tables from wall brackets, on solid wall (not a window):
    arm 2 cm under the storey rail, the lantern 0.8 m out. They light the walls in pools;
    at the back tables a pair framed the poster next to the post's own lanterns (review). */
+/* On 1 April the one behind the couple's stands on the ceiling, laid as it was: on planks across the tie
+   beams, which would be its floor. Everything in `ceiling` is built as if the room were the right way up. */
+const CEILING_D = 7.6, PLANK = .05;
 const TABLES: readonly { side: number; d: number; lamp?: number }[] = [
-  { side: -1, d: 2.9, lamp: 1 }, { side: -1, d: 9.4 }, { side: 1, d: 3.2, lamp: 3 }, { side: 1, d: 7.6 }
+  { side: -1, d: 2.9, lamp: 1 }, { side: -1, d: 9.4 }, { side: 1, d: 3.2, lamp: 3 }, { side: 1, d: CEILING_D }
 ];
-function tables(tav: Group) {
-  for (const { side: s, d, lamp } of TABLES) {
+function tables(room: Group, ceiling: Group) {
+  for (const { side, d, lamp } of TABLES) {
+    const up = look.upsideDown && d === CEILING_D, tav = up ? ceiling : room, s = up ? -side : side;
     const x = s * 2.0, z = D(d), top = FLOOR_Y + .81;
     prop('Table_Large', x, FLOOR_Y, z, Math.PI / 2, tav);
     prop('Bench', s * 1.15, FLOOR_Y, z, Math.PI / 2, tav);
-    addShadow({ x, z, rx: .62, rz: 1.5, k: .5, y: FLOOR_Y });                    // under the table (shadows.ts)
-    addShadow({ x: s * 1.15, z, rx: .3, rz: 1.45, k: .4, y: FLOOR_Y });
+    if (!up) {
+      addShadow({ x, z, rx: .62, rz: 1.5, k: .5, y: FLOOR_Y });                  // under the table (shadows.ts)
+      addShadow({ x: s * 1.15, z, rx: .3, rz: 1.45, k: .4, y: FLOOR_Y });
+    }
     prop('CandleStick', x, top, z, rand(0, 6.28), tav);
     prop('Candle_1', x, top + .1, z, 0, tav);
     candleFlame(tav, x, top + .27, z);
@@ -190,6 +204,17 @@ function tables(tav: Group) {
     if (lamp !== undefined)
       lantern(tav, s * (WALL_X - .02), RAIL_Y - .02 - 1.42, D(lamp), -s * Math.PI / 2, { color: 0xffa348, range: 7, power: 2.8 });
   }
+}
+
+/** the ceiling as a floor: its group turned over, `FLOOR_Y` in it at the underside of the planks */
+function upsideDown(inside: Group): Group {
+  const ceiling = new Group();
+  ceiling.rotation.z = Math.PI; inside.add(ceiling);
+  ceiling.position.set(camera.aspect < 1 ? -.7 : 0, BEAM_BOTTOM - PLANK + FLOOR_Y, 0);   // a phone held upright saw half of it
+  if (!look.upsideDown) return ceiling;
+  // from the beam at d 6 to the one at 10, 1 cm into them
+  for (let i = 0; i < 5; i++) ceiling.add(kitBox(.37, PLANK + .01, 4.5, wood, -.95 - i * .385, FLOOR_Y - (PLANK + .01) / 2, D(7.95)));
+  return ceiling;
 }
 
 function candleFlame(tav: Group, x: number, y: number, z: number) {

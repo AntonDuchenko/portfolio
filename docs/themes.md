@@ -340,6 +340,48 @@ Found on the way, in every theme: a holiday's tune that stalled (not failed) too
 and held the gate for 15 s: it gets 6 s now, then the usual tune comes (`load` in `audio/scene.ts`). And a replay
 lost most of the mist: its banks go back to where they started (`updateMists`).
 
+**April Fools'** (`claude/theme-april-fools`, 1 April only, laid over whatever is on: spring, or Easter itself in
+2029; `look.upsideDown`, `sound.cuckoo`): "the world turned upside down", an old subject of popular prints and the
+name of real English pubs. The visitor comes for the one on the WANTED poster, and tonight the hare runs the place.
+
+- The walk: petals rise, the moon is a wheel of cheese with a slice half drawn out ("the moon is made of a greene
+  cheese", Heywood 1546: what only a fool could be made to believe). By the track hangs a notice, WANTED: THE HUNTER, reward 3
+  carrots (`scene/notice.ts`; hares, or rabbits, hunt the hunters in the margins of the Smithfield Decretals, painted in London about 1340),
+  and the hare that put it up sits under it. It does not run into the dark as on other days but ahead of the visitor,
+  down the track, over the bridge and round the tavern's corner (`trailHome` in `scene/hare.ts`).
+- The owls say "cuckoo": in Scotland the day is "hunt the gowk", and a gowk is a cuckoo and a fool. The one on the
+  bridge lives as a cuckoo would, in a clock on a post before it (`scene/clock.ts`): the doors fly open, she comes out
+  with the call and goes back in; when the visitor is near she looks out again, sees who it is, and flies out towards
+  them, about over the track and away over the tavern as on any night. The clock is modelled after Black Forest ones
+  of the 1860s–80s in the shape of a house (`scripts/assets/clock.py`: vine leaves, turned columns, a crossbar with
+  rosettes, bone numerals, fir cones for weights); its numerals run backwards and so does its hand. The lantern
+  beside it is no light of its own, and the moon is behind: its light on the clock and on her is added in their
+  shaders (`byLantern`), or she was black on black where she is first heard. Held upright a phone sees only what is near the track:
+  there the clock stands closer and she leaves sooner. Tried before it: the owl head down from the rail, which read
+  as a broken model, not as a joke. The call is made by code (`audio/cuckoo.ts`), two notes in the
+  key of the day's tune, which is Sumer is icumen in: its ground sings "sing cuccu".
+- The tavern: its sign upside down, over the door THE WORLD TURNED UPSIDE DOWN. In the hall a table stands laid on
+  the ceiling, on planks across the tie beams, and a guest waves from it head down; the hare keeps the bar and the
+  keeper drinks among the guests.
+- The poster: the hare has tacked its own WANTED over the real one (`portal/falseSheet.ts`) and forgot the lower right
+  corner. In the draught of the opening door the wind takes hold of it four times, higher each time, two of them in
+  the flight already; then the sheet tears off its tacks and flies away past the camera, and the face the camera is
+  flying into is Anton's. How the paper bends is a pure function (`portal/curl.ts`): it keeps its length and never goes
+  through the post. The sheet is a mesh in a second, small WebGL canvas: the poster is DOM, and nothing of the scene's
+  own canvas can be above it. Its picture is drawn from the real poster's measured boxes and styles, so the two fit to
+  the pixel. The real name is clear of it a second or so before the page opens. Its face is the hare's model engraved
+  like the portrait (`engrave.mjs --hare`, from `assets-src/portrait/hare.jpg`; only the far copy, 20 KB, on that day only).
+- What the joke keeps off: no fake errors, nothing on the page itself, and the gate, the skip and the door work as on
+  any day. On a phone held upright the moon is out of the frame, as it always is.
+
+Cost against plain spring in the same run: 2–8 more calls on the walk (83 / 4.2M tris at the start, low 877k; most,
+85 / 3.2M, before the bridge: the clock is five of them and 33k tris, 15k on low, 351 / 203 KB), 94 in the flight (89).
+The poster's sheet on an emulated phone (390 × 844, processor ÷4): no frame of the flight over 34 ms in five runs; as a
+second poster in the DOM, which it was first, it stalled the flight for 135–200 ms in one run of two. The other themes' frames did not change.
+
+Found on the way, on every day: when the FPS guard gave the scene up, the page stayed at its opacity of .002, a black
+screen; `land()` sets it now, whoever calls it (`tests/smoke.spec.ts`).
+
 ## Per theme (scene first)
 
 | Theme | Scene | Sound |
@@ -349,7 +391,7 @@ lost most of the mist: its banks go back to where they started (`updateMists`).
 | Christmas and New Year | garland on the facade, a wreath on the door, a tree in the yard, snow | distant bells, carols from the tavern |
 | Valentine's Day | two trails of footprints, a thaw, petals, a heart on the gable, the animals in pairs | a lute, an owls' duet |
 | Spring | cherries in bloom, daffodils, fresh green, petals, lantern posts | the brook, a nightingale, less of the night bed |
-| April Fools' | a gag: the sign upside down, a sheep at the bar… | |
+| April Fools' | the world upside down: a cheese moon, petals that rise, an owl in a cuckoo clock that runs backwards, the hare's two WANTED notices, a table on the ceiling | the owls say cuckoo, the round that sings "cuccu" |
 | Easter | a rose dawn, the hare's nest, painted eggs along the walk and on a tree, the two who tap eggs | a round on the lute, distant bells, blackbirds before sunrise |
 | Summer | today's look with fireflies | crickets, frogs |
 | Midsummer / Kupala | bonfires, wreaths on the water, fireflies | fire, singing in the distance |
@@ -361,7 +403,7 @@ theme stays near today's budget (~60 draw calls walking, 85 at most so far), mea
 tiers. Decor models load only for their theme (the animals' poses are in the shared file). Sound: CC0/CC-BY recordings from freesound like
 the current ones — mono, denoised (hard rules 6, 9), levelled to the forest bed; each
 theme's loop is `ambience` in `themes.ts` (optional: a missing file changes nothing), its own tune
-`music` (St Valentine's and Easter: played by code, not recorded). The
+`music` (St Valentine's, Easter and April Fools': played by code, not recorded). The
 innkeeper's voice is not touched.
 
 ## Branches and release

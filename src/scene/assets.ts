@@ -10,8 +10,8 @@ import { look } from '../theme/themes';
    node named by its key (see scripts/assets/manifest.json for tris and bounds). */
 
 const KITS = ['forest', 'village', 'props'] as const;
-/** what a theme brings of its own (scripts/assets/spring.mjs) */
-type ThemeKit = 'spring' | 'easter';
+/** what a theme brings of its own (scripts/assets/{spring,clock}.mjs) */
+type ThemeKit = 'spring' | 'easter' | 'clock';
 type Kit = typeof KITS[number] | ThemeKit;
 
 const roots: Partial<Record<Kit, Object3D>> = {};
@@ -22,9 +22,9 @@ export async function loadKits() {
 }
 
 /** The theme's own models, once the kits are there. The scene can do without them: a file that did
- *  not come leaves the trees and the eggs out (`has`). */
+ *  not come leaves the trees, the eggs or the clock out (`has`). */
 export async function loadThemeKits(needed: Promise<unknown>): Promise<void> {
-  const wanted: ThemeKit[] = [...(look.blossom || look.eggs ? ['spring'] as const : []), ...(look.eggs ? ['easter'] as const : [])];
+  const wanted: ThemeKit[] = [...(look.blossom || look.eggs ? ['spring'] as const : []), ...(look.eggs ? ['easter'] as const : []), ...(look.upsideDown ? ['clock'] as const : [])];
   const loaded = await Promise.all(wanted.map(k => loadExtra(`${Q.models}${k}.glb`, needed)));
   await needed;                                      // the forest may come later than these
   wanted.forEach((k, i) => {

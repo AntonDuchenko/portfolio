@@ -1,4 +1,4 @@
-import { cfg, EYE, MAX_ANGLE, POSTER_Z, reduceMotion, SHEET_Y, SPEED, STOP_AT, T_HOLD, T_OPEN } from '../config';
+import { cfg, EYE, MAX_ANGLE, POSTER_Z, reduceMotion, SHEET_Y, SPEED, STOP_AT, T_FLY, T_HOLD, T_OPEN } from '../config';
 import { endSc, fitDist } from '../portal/portal';
 import { walkRise, walkSlope } from '../scene/brookShape';
 import { state } from '../state';
@@ -46,7 +46,7 @@ export function advance(dt: number, on: TimelineHooks): Pose | null {
     const k = ease(Math.min(1, s.pt / T_OPEN));
     s.doorAngle = k * MAX_ANGLE;
     s.inside = Math.min(1, k * .45);
-    if (s.pt >= T_OPEN * .55) { s.phase = 'fly'; s.pt = 0; s.flyFrom = camZ; on.fly(); }
+    if (s.pt >= T_FLY) { s.phase = 'fly'; s.pt = 0; s.flyFrom = camZ; on.fly(); }
   }
   if (s.phase === 'fly') {
     s.pt += dt; bob = 0;
